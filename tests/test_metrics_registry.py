@@ -318,6 +318,9 @@ def test_drought_risk_metrics_and_bundle_membership_are_registered() -> None:
     # The aridity index is the absolute water-balance statement CDD cannot make.
     assert drought_metrics == [
         "pr_consecutive_dry_days_lt1mm",
+        "pr_jjas_consecutive_dry_days_lt1mm",  # CHG-1345
+        "pr_jjas_total",
+        "pr_annual_total",
         "aridity_index_p_over_pet",
         "spi3_count_events_lt_minus1",
         "spi6_count_events_lt_minus1",

@@ -369,11 +369,21 @@ The indicators describe five aspects of temperature:
 
 - **Average conditions:** annual and seasonal mean temperature. Summer covers March–May (MAM), while winter covers December–February (DJF).
 - **Individual extremes:** the highest daily maximum (TXx), highest daily minimum (TNx) and lowest daily minimum (TNn) in a year, together with the lowest daily minimum during winter. These describe the most extreme individual days or nights, rather than sustained spells.
-- **Days crossing a fixed temperature threshold:** for example, days with maximum temperature ≥ 30°C or ≥ 35°C. IRT also counts tropical nights using minimum temperature > 25°C for Heat Risk and > 28°C for Heat Stress. Cold indicators use minimum temperature ≤ 10°C or ≤ 5°C, and maximum temperature ≤ 15°C.
+- **Days crossing a fixed temperature threshold:** for example, days with maximum temperature ≥ 30°C, ≥ 35°C or ≥ 40°C. IRT also counts tropical nights using minimum temperature > 25°C for Heat Risk and > 28°C for Heat Stress. Cold indicators use minimum temperature ≤ 10°C or ≤ 5°C, and maximum temperature ≤ 15°C.
 - **Days unusually warm or cold for the location and season:** TX90p and TN90p measure the percentage of unusually warm days and nights; TX10p and TN10p measure the percentage of unusually cool days and nights. Their historical thresholds are explained below.
 - **Consecutive spells:** the Warm Spell Duration Index (WSDI) and Cold Spell Duration Index (CSDI) count days belonging to qualifying warm and cold spells. Other indicators describe heatwave spell days, the number of heatwave events, heatwave amplitude and the longest run of nights with minimum temperature ≤ 10°C.
 
 IRT’s hot-day thresholds of ≥ 30°C and ≥ 35°C follow the TXge30 and TXge35 indices in the Climdex catalogue. These counts describe days crossing a temperature threshold. IMD heatwave declarations use additional criteria that account for terrain, departures from normal or higher absolute temperatures, duration and station coverage (IMD, FAQ on Heat Wave).
+
+**Days at or above 40°C and the start of the 40°C season**
+
+Days at or above 40°C are counted in the same way as the other fixed thresholds. Compared with IMD gridded maximum temperature for 1990–2010, the district average is close (19.3 days against 18.2), but the models give about 10 days too few in Delhi and about 10 too many in Punjab.
+
+The start of the 40°C season is the first day of the year’s first run of at least three consecutive days with maximum temperature ≥ 40°C. IRT reports it as a date and, separately, as the number of days earlier than 1990–2010. The second is the main value: it compares each climate model with its own 1990–2010 average for the same place. This is IRT’s own definition, not an IMD heatwave season.
+
+A start date is only meaningful where 40°C is reached almost every year. For each grid cell, IRT counts the baseline years with such a run across all climate models together. A cell qualifies if the run occurs in at least 90% of them. A district or block needs at least half its area in qualifying cells; otherwise it is left blank, and blanks are not filled from neighbouring areas. Judging all models together means every place with a date uses the same 21 models. In 1990–2010, 366 of 784 districts have a date, and the same rule applied to IMD observations agrees in 91% of districts.
+
+The modelled start dates are about 5 days later than IMD on average, 8 days in Rajasthan, 12 in Haryana and 15 in Delhi. The shift is less affected, but it may be overstated in that area.
 
 **Day-of-year percentile thresholds**
 
@@ -497,12 +507,14 @@ For example, if very wet days contribute 240 mm and total wet-day rainfall is 1,
 
 ### 5.3 Drought Indicators
 
-IRT uses three types of indicators to describe dry conditions. They answer different questions: how long dry weather lasts, how annual rainfall compares with evaporative demand, and whether rainfall is unusually low for a location.
+IRT uses four types of indicators to describe dry conditions. They answer different questions: how long dry weather lasts, how much rain falls, how annual rainfall compares with evaporative demand, and whether rainfall is unusually low for a location.
 
 | Indicator | Question it answers | Result |
 |---|---|---|
 | **Consecutive Dry Days (CDD)** | How long is the longest uninterrupted run of days with less than 1 mm of rain? | Duration in days |
 | **Aridity index (P/PET)** | How does annual rainfall compare with estimated reference evaporative demand? | A dimensionless ratio |
+| **Longest monsoon dry spell** | How long is the longest run of days with less than 1 mm of rain between 1 June and 30 September? | Duration in days |
+| **Annual and June–September rainfall** | How much rain falls in the year, and in the southwest monsoon season? | Rainfall total in mm |
 | **Standardized Precipitation Index (SPI)** | How unusual is rainfall accumulated over 3, 6 or 12 months compared with the local historical climate? | A standardised measure of rainfall departure |
 
 CDD and the aridity index describe physical conditions using the same definitions across locations. SPI instead measures rainfall relative to each location’s history. A humid region and a desert can therefore have similar SPI values when both experience similarly unusual rainfall deficits, even though their rainfall totals differ greatly.
@@ -516,6 +528,14 @@ CDD measures the longest run of consecutive days within a year when daily rainfa
 The threshold allows for small amounts of rain: a day with 0.5 mm still counts as dry for this indicator. IRT calculates the longest run for each year and averages these annual values over the selected analysis period.
 
 A long run can occur in an arid region or in a wetter region with a pronounced dry season. CDD therefore describes the persistence of dry weather, but does not by itself establish whether rainfall is unusually low or whether annual water supply is limited. The aridity index and SPI provide those additional perspectives.
+
+**Longest monsoon dry spell and rainfall totals**
+
+The year’s longest dry spell usually falls in the dry season, so it cannot show breaks in the monsoon. The monsoon dry spell applies the same 1 mm rule to 1 June–30 September only; a dry spell that began before June is counted from 1 June. Climate models project more monsoon rain for most of India, so this measure changes little. That does not mean drought risk is unchanged: it does not count evaporation, groundwater or water demand.
+
+The rainfall totals add the rain of every day, not only wet days, as IMD’s seasonal totals do. June–September is not the main rainy season in Tamil Nadu, where it brings about a third of the year’s rain.
+
+Compared with IMD gridded rainfall for 1990–2010, the district averages are close for June–September (945 mm against 959) and about 5% low for the year (1,231 mm against 1,300). The difference is large in some wet hill and coastal states: the models give about half of IMD’s annual rainfall in Goa and about a third less in Arunachal Pradesh and Sikkim, and more than IMD in Mizoram and Manipur. The monsoon dry spell averages 15.6 days against IMD’s 14.1.
 
 #### 5.3.2 Aridity Index and Reference Evapotranspiration
 
@@ -842,6 +862,9 @@ Abbreviations: DOY = day-of-year percentile threshold; MAM = March–May; DJF = 
 | Heatwave amplitude | tasmax | Peak daily max temp within the heatwave spell with highest mean exceedance above DOY 90th-pct threshold; min 5 consecutive exceedance days | °C | 1990–2010 | Heat Risk |
 | Hot days (TX ≥ 30°C) | tasmax | Count of days where tasmax ≥ 30°C | days | Not applicable | Heat Risk |
 | Extreme heat days (TX ≥ 35°C) | tasmax | Count of days where tasmax ≥ 35°C | days | Not applicable | Heat Risk |
+| Very hot days (TX ≥ 40°C) | tasmax | Count of days where tasmax ≥ 40°C | days | Not applicable | Heat Risk |
+| 40°C season: days earlier | tasmax | Days by which the first run of ≥ 3 days with tasmax ≥ 40°C starts earlier than the model’s own 1990–2010 average; blank where the run occurs in fewer than 90% of baseline years of all models together | days | 1990–2010 | Heat Risk |
+| Start of the 40°C season | tasmax | First day of the year’s first run of ≥ 3 days with tasmax ≥ 40°C, shown as a date; same blanks as above | date | 1990–2010 (blanks) | Heat Risk |
 | Tropical nights (TN > 25°C) | tasmin | Count of days where tasmin > 25°C | days | Not applicable | Heat Risk |
 | Heatwave spell days | tas | Total days inside spells of ≥ 5 consecutive days where tas > DOY 90th-pct threshold | days | 1990–2010 | Heat Risk |
 | Heatwave event count | tasmax | Count of distinct spells of ≥ 5 consecutive days where tasmax > DOY 90th-pct threshold | events | 1990–2010 | Heat Risk |
@@ -878,6 +901,9 @@ All SPI metrics use a Gamma distribution fitted by MoM over the calibration peri
 | Label | Scale | Definition | Units | Period rollup | Domain(s) |
 |---|---|---|---|---|---|
 | Aridity index (P/PET) | Annual | Annual precipitation total divided by annual Hargreaves–Samani reference evapotranspiration total (used as PET), formed per grid cell before aggregation (§5.3.2); lower is drier | dimensionless | Period mean | Drought Risk |
+| Longest monsoon dry spell | Daily | Maximum consecutive days with precipitation < 1 mm within 1 June–30 September | days | Period mean | Drought Risk |
+| June–September rainfall | Daily | Total precipitation from 1 June to 30 September, all days | mm | Period mean | Drought Risk |
+| Annual rainfall | Daily | Total precipitation in the year, all days | mm | Period mean | Drought Risk |
 | SPI-3 drought events | 3 months | Mean annual count of contiguous SPI episodes below −1 | events/yr | Period mean | Drought Risk |
 | SPI-6 drought events | 6 months | As above at 6-month scale | events/yr | Period mean | Drought Risk |
 | SPI-12 drought events | 12 months | As above at 12-month scale | events/yr | Period mean | Drought Risk |

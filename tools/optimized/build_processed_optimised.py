@@ -70,6 +70,7 @@ from india_resilience_tool.config.constants import (
 )
 from india_resilience_tool.config.model_policy import excluded_models
 from india_resilience_tool.config.paths import get_paths_config, resolve_processed_root
+from india_resilience_tool.config.metrics_registry import BLANK_UNIT_REASONS
 from india_resilience_tool.config.variables import VARIABLES
 from india_resilience_tool.data.adm2_loader import ensure_adm2_columns
 from india_resilience_tool.data.adm3_loader import ensure_adm3_columns
@@ -476,6 +477,45 @@ def _metric_value_cols(df: pd.DataFrame, *, supported_stats: Iterable[str]) -> l
         if stat in keep_stats:
             out.append(str(col))
     return out
+
+
+def add_blank_unit_reason(frame: pd.DataFrame, *, slug: str, supported_stats: Iterable[str]) -> pd.DataFrame:
+    """Record why a unit is blank, for metrics blank by design (``BLANK_UNIT_REASONS``, CHG-1346).
+
+    A unit with any value is "eligible"; a unit with none gets the metric's reason. Other metrics are returned as they are.
+    """
+    reason = BLANK_UNIT_REASONS.get(slug)
+    if not reason:
+        return frame
+    values = frame[_metric_value_cols(frame, supported_stats=supported_stats)]
+    out = frame.copy()
+    out["exclusion_reason"] = values.notna().any(axis=1).map({True: "eligible", False: reason})
+    return out
+
+
+def fill_blank_state_master_columns(paths: Iterable[Path], *, supported_stats: Iterable[str]) -> list[Path]:
+    """Give a state whose units are all blank the value columns the metric's other states have (CHG-1346).
+
+    The master builder writes no value columns for a state with no value in any unit (the 40 C season in Kerala,
+    for example), and the dashboard then reports a missing build instead of no data. The columns are added as
+    NaN, in the order the other states use, after the admin name columns. Files that already have value columns
+    are not touched. Returns the rewritten paths.
+    """
+    frames = {Path(p): pd.read_parquet(p) for p in paths if Path(p).exists()}
+    value_cols = {p: _metric_value_cols(df, supported_stats=supported_stats) for p, df in frames.items()}
+    union = list(dict.fromkeys(col for cols in value_cols.values() for col in cols))
+    rewritten: list[Path] = []
+    if not union:
+        return rewritten
+    for path, df in frames.items():
+        if value_cols[path]:
+            continue
+        names = [c for c in df.columns if c in ("block", "district", "state")]
+        blank = pd.DataFrame(float("nan"), index=df.index, columns=union, dtype="float32")
+        out = pd.concat([df[names], blank, df[[c for c in df.columns if c not in names]]], axis=1)
+        _write_parquet(out, path)
+        rewritten.append(path)
+    return rewritten
 
 
 def _retained_master_metadata_cols(
@@ -2404,6 +2444,7 @@ def build_processed_optimised_bundle(
 
     try:
         roster_violations: dict = {}
+        master_dirs: dict[Path, list[str]] = {}
         for task in plan.master_tasks:
             slug = task.slug or ""
             varcfg = VARIABLES.get(slug, {})
@@ -2434,10 +2475,15 @@ def build_processed_optimised_bundle(
                     roster_violations.setdefault(slug, []).extend(offenders)
                 if frame is None or frame.empty:
                     return
+                frame = add_blank_unit_reason(frame, slug=slug, supported_stats=supported_stats)
                 _write_parquet(frame, target)
                 summaries_map[slug]["wrote_masters"] = True
+                master_dirs[Path(target).parent] = supported_stats
 
             _run_task(task, progress, _write_master)
+
+        for master_dir, stats in master_dirs.items():
+            fill_blank_state_master_columns(sorted(master_dir.glob("state=*.parquet")), supported_stats=stats)
 
         for job in plan.yearly_model_jobs:
             model_df = _load_legacy_admin_yearly_models(

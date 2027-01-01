@@ -32,6 +32,19 @@ def infer_group_from_var(var: str) -> str:
     return "other"
 
 
+#: Units of a metric stored as a day of the year on a 365-day calendar (1 = 1 January, 110 = 20 April); the dashboard shows
+#: it as a date (CHG-1345).
+DAY_OF_YEAR_UNITS = "day of year"
+DAY_OF_YEAR_DISPLAY_UNITS = "date"
+
+#: Metrics that are blank by design in some places, with the reason the bundle builder records for each blank unit in
+#: ``exclusion_reason`` ("eligible" where there is a value). The dashboard shows it instead of an error (CHG-1346).
+BLANK_UNIT_REASONS: dict[str, str] = {
+    "heat_season_start_tx40": "heat_season_not_regular",
+    "heat_season_days_earlier_tx40": "heat_season_not_regular",
+}
+
+
 SEVERITY_CLASS_LABELS: dict[int, str] = {
     1: "VeryLow",
     2: "Low",
@@ -586,7 +599,10 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         "group": "temperature",
         "supported_spatial_families": ("admin",),
         "supported_levels": ("district", "block"),
-        "description": "Number of days in the year when the daily maximum temperature is at or above 40°C.",
+        "description": (
+            "Number of days in the year when the daily maximum temperature is at or above 40°C. Against observations, about "
+            "10 days too few in Delhi and 10 too many in Punjab."
+        ),
     },
     {
         "name": "Start of the 40°C Season",
@@ -594,7 +610,8 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         "rank_higher_is_worse": False,
         "var": "tasmax",
         "value_col": "heat_season_start_doy",
-        "units": "day of year",
+        "units": DAY_OF_YEAR_UNITS,
+        "display_units": DAY_OF_YEAR_DISPLAY_UNITS,
         "compute": "first_threshold_run_doy",
         "params": {
             "thresh_k": 40.0 + 273.15,
@@ -604,6 +621,8 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
             "min_baseline_years_fraction": 0.90,
         },
         "group": "temperature",
+        # The change is its own metric (heat_season_days_earlier_tx40), so the date has no change view.
+        "supports_baseline_comparison": False,
         "supported_spatial_families": ("admin",),
         "supported_levels": ("district", "block"),
         "description": (
@@ -1691,7 +1710,8 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         "supported_levels": ("district", "block"),
         "description": (
             "The longest run of days with under 1 mm of rain within 1 June to 30 September. A dry spell that began "
-            "before June is counted from 1 June. June to September is not the main rainy season in Tamil Nadu."
+            "before June is counted from 1 June. June to September is not the main rainy season in Tamil Nadu. Models "
+            "project more monsoon rain, so this changes little; that does not mean drought risk is unchanged."
         ),
     },
     {
@@ -1708,7 +1728,8 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         "supported_levels": ("district", "block"),
         "description": (
             "Total rainfall from 1 June to 30 September, all days included. Lower is ranked as worse (less water). "
-            "June to September is not the main rainy season in Tamil Nadu, where it brings about a third of the year's rain."
+            "June to September is not the main rainy season in Tamil Nadu, where it brings about a third of the year's rain. "
+            "Below observations in Goa, Arunachal Pradesh and Sikkim, above them in Mizoram and Manipur."
         ),
     },
     {
@@ -1723,7 +1744,11 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         "group": "rain",
         "supported_spatial_families": ("admin",),
         "supported_levels": ("district", "block"),
-        "description": "Total rainfall in the year, all days included. Lower is ranked as worse (less water).",
+        "description": (
+            "Total rainfall in the year, all days included. Lower is ranked as worse (less water). Below observations in some "
+            "wet hill and coastal states (Goa about half, Arunachal Pradesh and Sikkim about a third less) and above them in "
+            "Mizoram and Manipur."
+        ),
     },
     # {
     #     "name": "Consecutive Dry Day Events (> 5 days)",
@@ -3130,6 +3155,10 @@ DOMAINS: dict[str, list[str]] = {
         "txge30_hot_days",
         
         "txge35_extreme_heat_days",
+        # CHG-1345: days >= 40 C and the 40 C season; the shift is the main value, the date supporting detail.
+        "txge40_very_hot_days",
+        "heat_season_days_earlier_tx40",
+        "heat_season_start_tx40",
         # "su_summer_days_gt25",
         "tasmin_tropical_nights_gt25",
         # Wet-bulb thermal stress
@@ -3218,6 +3247,10 @@ DOMAINS: dict[str, list[str]] = {
         # interval soil moisture, wells and tanks must carry with no recharge.
         # Same 1mm convention as CWD in the flash-flood bundle, opposite sign.
         "pr_consecutive_dry_days_lt1mm",
+        # CHG-1345: dry spells within the monsoon, and how much rain falls.
+        "pr_jjas_consecutive_dry_days_lt1mm",
+        "pr_jjas_total",
+        "pr_annual_total",
         # Supply against atmospheric demand. Separates aridity from seasonality,
         # which CDD alone conflates.
         "aridity_index_p_over_pet",
@@ -3445,8 +3478,8 @@ DOMAIN_DESCRIPTIONS: dict[str, str] = {
     ),
     "Drought Risk": (
         "Metrics related to dry spells and drought conditions: absolute dry-spell "
-        "length (CDD), SPI indices of drying relative to a unit's own past, and the "
-        "P/PET aridity index."
+        "length (CDD) over the year and within June-September, rainfall totals, SPI "
+        "indices of drying relative to a unit's own past, and the P/PET aridity index."
     ),
     "Agricultural Risk": (
         "Climate metrics relevant to agriculture: peak and threshold heat, warm spells, short-term (SPI-3) drought, multi-day rainfall extremes and cold nights."

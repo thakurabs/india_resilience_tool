@@ -1121,13 +1121,15 @@ def count_days_above_threshold(da, mask, thresh_k):
     flags = (dm > float(thresh_k)).fillna(False)
     return int(flags.sum(dim="time").item())
 
-def count_days_ge_threshold(da, mask, thresh_k):
+def count_days_ge_threshold(da, mask, thresh_k, **_ignored_params):
     """
     Count days where the (area-mean) daily series is >= a threshold.
 
     Notes:
       - Intended for temperature thresholds provided in Kelvin.
       - Treats missing values as non-events.
+      - ``min_valid_fraction`` (CHG-1345) applies to the grid-first path only, where sea cells would otherwise count
+        as 0 days; the area mean here already skips them, so it and any other extra param are ignored.
     """
     dm = _get_district_daily_mean(da, mask)
     if dm.size == 0:

@@ -28,6 +28,8 @@ from india_resilience_tool.data.wbgt_contract import SHADE_SLUGS
 from india_resilience_tool.viz.formatting import (
     format_delta,
     format_metric_value,
+    format_day_of_year,
+    metric_uses_day_of_year,
     format_metric_number,
     format_percent,
     get_metric_display_units,
@@ -232,6 +234,8 @@ def render_risk_summary(
     is_block = level_norm == "block"
 
     def _formatted_metric_parts(value: float) -> tuple[str, Optional[str]]:
+        if metric_uses_day_of_year(variable_slug):
+            return format_day_of_year(value), None
         current_units = (units or "").strip()
         if current_units:
             return format_metric_number(value, metric_slug=variable_slug), current_units

@@ -9,7 +9,7 @@ done. Update the status line of a group when it moves. Requirements for the vend
 | Group | What | Status (2026-12-31) |
 |---|---|---|
 | 1 | Fix what is live | Faulty models: done in both local bundles; vendor delivery to come. Eight metrics hidden in the local dashboard, WR-03 written for the vendor. Cold metric direction is the vendor's (WR-01) |
-| 2 | New metrics from data on disk | Built and tried on Andhra Pradesh and Rajasthan (CHG-1345); national run started 2026-12-31, then review and publish |
+| 2 | New metrics from data on disk | Six metrics published to both local bundles (CHG-1345, CHG-1346); vendor delivery to come |
 | 3 | Check against IMD, then the technical note | Agreed; scope proposed |
 | 4 | Fill the blank WBGT | Method proposed |
 | 5 | Flooding and landslides | Partly agreed |
@@ -29,7 +29,7 @@ Not in scope now: cyclone wind (user decision, 2026-12-31).
    [HANDOFF.md](HANDOFF.md)).
 2. Before any push: update one entry of the Ask IRT replay snapshot (`r4b-PD-04.5.draft1`, unverified number 0.6 becomes 1.1).
    The draft was refused before and still is. The cause is that Ask IRT now leaves the two models out of aridity.
-3. Group 2: review the national run in `C:\irt_new_metrics_national`, then publish (menus, date format).
+3. Group 2: done locally. The national output and review maps are in `C:\irt_new_metrics_national` (`_review`); keep it until the vendor delivery is accepted.
 4. Vendor delivery. Suggested: one package with the Group 1 data and the Group 2 metrics, sent with WR-01, WR-02 and WR-03. Not decided.
 
 **Decisions waiting for the user:** one vendor package or two; how many IMD years and which checks (Group 3); ERA5 as the coastal WBGT reference (Group 4); which coastal return periods
@@ -73,7 +73,7 @@ them until the vendor delivery is accepted. `C:\irt_drop_models` and `C:\irt_dro
 
 ## Group 2: New metrics from data on disk
 
-Approved by the user on 2026-12-31 (CHG-1345). In the registry, not in the menus or in any published data.
+Approved by the user on 2026-12-31 (CHG-1345); published to both local bundles on 2027-01-01 (CHG-1346), under Heat Risk and Drought Risk. The website and Ask IRT get them with the next vendor delivery.
 
 | Metric | Method | Worse |
 |---|---|---|
@@ -93,7 +93,8 @@ Approved by the user on 2026-12-31 (CHG-1345). In the registry, not in the menus
 - **Trial, Andhra Pradesh districts, 1990-2010, trial against IMD:** annual rain 940 / 1,033 mm; June-September rain 599 / 585 mm; monsoon
   dry spell 13.9 / 13.4 days; days >= 40 °C 11.8 / 11.6. Output: `C:\irt_new_metrics_trial`.
 - **Annual rainfall** is 9 % below IMD in Andhra Pradesh; the shortfall is outside June-September.
-- **Still to do when publishing:** menus, showing the day number as a date, Ask IRT, vendor requirement, technical note.
+- **National check (784 districts, against IMD 1990-2010):** days >= 40 °C 19.3 / 18.2 (rank 0.94); annual rain 1,231 / 1,300 mm; June-September 945 / 959 mm; monsoon dry spell 15.6 / 14.1 days. Rain is far off in some wet hill and coastal states (Goa about half of IMD; Mizoram above it); the descriptions say so.
+- **Still to do:** vendor requirement and delivery; Ask IRT (`permitted_metrics.py`) once the website has them.
 - **Found, not fixed:** the published day counts treat sea cells as 0 days. Lakshadweep is the only district noticeably affected (about 120
   nights above 25 °C instead of 176, one model, 2000-2005); blocks not checked.
 - All temperature metrics here leave out the two models. The rainfall metrics carry the Group 3 caveat until that is settled.

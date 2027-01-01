@@ -718,6 +718,18 @@ the values are recomputed; a first block ranking can take about 45 s.
 **Hidden metrics.** Eight published metrics are left out of the dashboard's metric menus
 (`MENU_HIDDEN_METRICS` in `config/metrics_registry.py`, CHG-1343). They are still computed and published.
 
+**New heat and rainfall metrics (CHG-1345, CHG-1346).** Six metrics published to both local bundles on 2027-01-01: days at or
+above 40 °C, the start of the 40 °C season and how many days earlier it starts than in 1990-2010 (Heat Risk), and the longest
+June-September dry spell with annual and June-September rainfall (Drought Risk). The website does not have them until the next
+vendor delivery, and Ask IRT does not use them until the website does (`permitted_metrics.py`). The season start is stored as a
+day of the year (`DAY_OF_YEAR_UNITS`, 110 = 20 April) and shown as a date in tables, tooltips, the legend and the charts; it has
+no change view, because the shift is its own metric. A place where 40 °C is not regular has `exclusion_reason`
+`heat_season_not_regular` (`BLANK_UNIT_REASONS`), so the dashboard explains a blank selection instead of reporting an error,
+and `build_processed_optimised` gives a state with no value anywhere the same value columns as the other states
+(`fill_blank_state_master_columns`). Where the season is regular is judged once on all models together before
+the compute tasks start (`build_regular_season_mask`). Rebuild with `compute_indices_multiprocess --metrics <slug>`, then
+`build_master_metrics --metrics <slug>`, `build_processed_optimised --metric <slug>` and `build_state_values --metric <slug>`.
+
 **Rebuilding temperature metrics.** `processed/` still holds the two models' files and masters built with
 them. `build_processed_optimised` refuses such masters (CHG-1333); rebuild them with
 `build_master_metrics`, which leaves the models out, before republishing.

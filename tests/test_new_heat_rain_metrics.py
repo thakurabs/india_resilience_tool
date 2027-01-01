@@ -225,3 +225,85 @@ def test_pipeline_builds_the_mask_from_all_allowed_models_even_in_a_filtered_run
     CMP._prepare_regular_season_masks([task], num_workers=1)
     sidecar = next((tmp_path / "out").rglob("*.nc.json"))
     assert '"models": [\n    "A",\n    "B"\n  ]' in sidecar.read_text()
+
+
+# --- Display (CHG-1345 publication) ---------------------------------------------------------------------------------
+
+def test_season_start_is_shown_as_a_date_everywhere_values_are_formatted() -> None:
+    from india_resilience_tool.viz.formatting import (
+        format_day_of_year, format_metric_compact, format_metric_number, format_metric_value, get_metric_display_units,
+    )
+
+    slug = "heat_season_start_tx40"
+    assert [format_day_of_year(v) for v in (1, 59, 60, 110, 110.4, 365)] == [
+        "1 Jan", "28 Feb", "1 Mar", "20 Apr", "20 Apr", "31 Dec"]  # 365-day calendar: day 60 is always 1 March
+    assert format_day_of_year(None) == format_day_of_year(float("nan")) == "—" and format_day_of_year(400) == "400"
+    for fmt in (format_metric_value, format_metric_compact, format_metric_number):
+        assert fmt(110.0, metric_slug=slug) == "20 Apr"
+    assert get_metric_display_units(metric_slug=slug) == "date"
+    assert format_metric_value(12.0, metric_slug="heat_season_days_earlier_tx40") != "12 Jan"  # the shift stays in days
+
+
+def test_legend_and_charts_label_days_of_year_as_dates() -> None:
+    from india_resilience_tool.viz.charts import create_trend_figure_for_index_plotly, make_scenario_comparison_figure_plotly
+    from india_resilience_tool.viz.colors import build_compact_binned_legend_card_html
+    from india_resilience_tool.viz.formatting import format_day_of_year
+
+    html = build_compact_binned_legend_card_html(vmin=91, vmax=121, cmap_name="Reds", nlevels=2,
+                                                 value_formatter=format_day_of_year)
+    assert "1 Apr - 16 Apr" in html and "16 Apr - 1 May" in html
+    assert "91.0" in build_compact_binned_legend_card_html(vmin=91, vmax=121, cmap_name="Reds", nlevels=2)
+
+    hist = pd.DataFrame({"year": range(1990, 2011), "mean": [110.0] * 21})
+    trend = create_trend_figure_for_index_plotly(hist, hist.assign(year=hist.year + 50, mean=95.0), "Start", "ssp245",
+                                                 units="date", compare_period_label="1990-2010", compare_period_mean=110.0)
+    assert "15 Apr" in trend.layout.yaxis.ticktext and trend.data[0].text[0] == "20 Apr"
+    assert "days" in trend.data[-1].hovertemplate
+    panel = pd.DataFrame({"scenario": ["historical", "ssp245"], "period": ["1990-2010", "2040-2060"], "value": [110.0, 95.0]})
+    bars = make_scenario_comparison_figure_plotly(panel, "Start", "ssp245", "2040-2060", "mean", "D", units="date")
+    assert [t.text[0] for t in bars.data] == ["20 Apr", "5 Apr"] and "1 Apr" in bars.layout.yaxis.ticktext
+    plain = create_trend_figure_for_index_plotly(hist, hist, "Days", "ssp245", units="days")
+    assert plain.layout.yaxis.ticktext is None
+
+
+def test_new_metrics_are_in_the_menus_and_no_sector_list_changes() -> None:
+    from india_resilience_tool.config.metrics_registry import get_menu_metrics_for_domain
+
+    heat = get_menu_metrics_for_domain("Heat Risk", spatial_family="admin", level="district")
+    drought = get_menu_metrics_for_domain("Drought Risk", spatial_family="admin", level="block")
+    assert heat[heat.index("txge35_extreme_heat_days") + 1:][:3] == [
+        "txge40_very_hot_days", "heat_season_days_earlier_tx40", "heat_season_start_tx40"]
+    assert {"pr_jjas_consecutive_dry_days_lt1mm", "pr_jjas_total", "pr_annual_total"} <= set(drought)
+    assert METRICS_BY_SLUG["heat_season_start_tx40"].supports_baseline_comparison is False
+    assert METRICS_BY_SLUG["heat_season_days_earlier_tx40"].supported_scenarios == ("ssp245", "ssp585")
+
+
+def test_a_state_with_no_values_gets_the_same_columns_as_the_others(tmp_path: Path) -> None:
+    """Regression guard: Kerala has no 40 C season anywhere, and the dashboard reported a missing build."""
+    from tools.optimized.build_processed_optimised import fill_blank_state_master_columns
+
+    cols = ["x__historical__1990-2010__mean", "x__historical__1990-2010__median", "x__ssp245__2040-2060__mean"]
+    full = pd.DataFrame({"district": ["A"], "state": ["S1"], **{c: [1.0] for c in cols}, "climate_fill_method": ["native"]})
+    blank = pd.DataFrame({"district": ["B", "C"], "state": ["S2", "S2"], "climate_fill_method": ["native"] * 2})
+    full.to_parquet(tmp_path / "state=S1.parquet"); blank.to_parquet(tmp_path / "state=S2.parquet")
+    before = (tmp_path / "state=S1.parquet").read_bytes()
+    paths = sorted(tmp_path.glob("state=*.parquet"))
+    assert fill_blank_state_master_columns(paths, supported_stats=("mean", "median")) == [tmp_path / "state=S2.parquet"]
+    out = pd.read_parquet(tmp_path / "state=S2.parquet")
+    assert list(out.columns) == ["district", "state", *cols, "climate_fill_method"] and out[cols].isna().all().all()
+    assert (tmp_path / "state=S1.parquet").read_bytes() == before
+    assert fill_blank_state_master_columns(paths, supported_stats=("mean", "median")) == []  # nothing left to fill
+
+
+def test_blank_season_units_carry_a_reason_the_dashboard_shows_instead_of_an_error() -> None:
+    from india_resilience_tool.analysis.map_enrichment import summarise_missing_selection
+    from tools.optimized.build_processed_optimised import add_blank_unit_reason
+
+    frame = pd.DataFrame({"district": ["A", "B"], "state": ["S", "S"],
+                          "v__historical__1990-2010__mean": [110.0, np.nan], "v__ssp245__2040-2060__mean": [96.0, np.nan]})
+    out = add_blank_unit_reason(frame, slug="heat_season_start_tx40", supported_stats=("mean",))
+    assert out["exclusion_reason"].tolist() == ["eligible", "heat_season_not_regular"]
+    assert "exclusion_reason" not in add_blank_unit_reason(frame, slug="txge40_very_hot_days", supported_stats=("mean",))
+    message = summarise_missing_selection(out.iloc[[1]])
+    assert message.startswith("No data for this selection.") and "40°C is not reached here almost every year" in message
+    assert summarise_missing_selection(out) == ""  # a selection with a value is mapped, not explained away

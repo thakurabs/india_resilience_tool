@@ -82,9 +82,11 @@ def state_coverage_note(df_state: pd.DataFrame, value_col: Optional[str]) -> str
     if total_area <= 0:
         return ""
     share = float(area[contributing].sum()) / total_area
+    gated = df_state["exclusion_reason"].astype(str).str.startswith("coverage_below_gate").any()
+    left_out = "units below the coverage gate are excluded" if gated else "units without a value are left out"
     return (
         f"Area-weighted over {int(contributing.sum())} of {len(df_state)} units, "
-        f"covering {share:.0%} of the state's area; units below the coverage gate are excluded."
+        f"covering {share:.0%} of the state's area; {left_out}."
     )
 
 

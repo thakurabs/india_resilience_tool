@@ -16,7 +16,7 @@ from __future__ import annotations
 from functools import lru_cache
 import html
 import hashlib
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -820,8 +820,12 @@ def build_compact_binned_legend_card_html(
     nlevels: int = 7,
     no_data_label: str = "No data",
     no_data_color: str = NO_DATA_FILL_HEX,
+    value_formatter: "Callable[[float], str] | None" = None,
 ) -> str:
-    """Build a fixed in-map compact binned legend card for Folium maps."""
+    """Build a fixed in-map compact binned legend card for Folium maps.
+
+    ``value_formatter`` replaces the numeric bin labels, for example to show a day of the year as a date.
+    """
     n = max(2, int(nlevels))
     title_html = _legend_card_title_html(str(legend_title or pretty_metric_label or ""))
 
@@ -843,8 +847,11 @@ def build_compact_binned_legend_card_html(
     edges = np.linspace(vmin_f, vmax_f, n + 1)
     rows: list[str] = []
     for idx in range(n - 1, -1, -1):
-        lower = format_legend_value(float(edges[idx]), vmin=vmin_f, vmax=vmax_f, display_scale=display_scale)
-        upper = format_legend_value(float(edges[idx + 1]), vmin=vmin_f, vmax=vmax_f, display_scale=display_scale)
+        if value_formatter is not None:
+            lower, upper = value_formatter(float(edges[idx])), value_formatter(float(edges[idx + 1]))
+        else:
+            lower = format_legend_value(float(edges[idx]), vmin=vmin_f, vmax=vmax_f, display_scale=display_scale)
+            upper = format_legend_value(float(edges[idx + 1]), vmin=vmin_f, vmax=vmax_f, display_scale=display_scale)
         label = f"{lower} - {upper}"
         rows.append(
             '<div style="display:flex; align-items:center; gap:7px; min-height:16px;">'

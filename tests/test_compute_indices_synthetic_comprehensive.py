@@ -647,9 +647,12 @@ def _call_compute_for_metric(metric: dict[str, Any]) -> None:
         # the grid-first dispatcher actually claims the slug, so the metric
         # cannot simply be unreachable.
         from india_resilience_tool.compute.drought_risk_gridfirst import is_drought_gridfirst
+        from india_resilience_tool.compute.extreme_rainfall_gridfirst import is_extreme_rainfall_gridfirst
+        from india_resilience_tool.compute.heat_risk_gridfirst import is_heat_risk_gridfirst
 
         slug = str(metric.get("slug") or "")
-        assert is_drought_gridfirst(slug, "district"), (
+        dispatchers = (is_drought_gridfirst, is_heat_risk_gridfirst, is_extreme_rainfall_gridfirst)
+        assert any(claims(slug, "district") for claims in dispatchers), (
             f"{slug} refuses the per-mask compute but no grid-first dispatcher claims it"
         )
 

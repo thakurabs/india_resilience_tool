@@ -12,12 +12,14 @@ Email: absthakur@resilience.org.in
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Optional, Tuple
 
 import math
 
 import numpy as np
 
+from india_resilience_tool.config.metrics_registry import DAY_OF_YEAR_DISPLAY_UNITS, DAY_OF_YEAR_UNITS
 from india_resilience_tool.config.variables import VARIABLES
 
 
@@ -119,6 +121,36 @@ def _format_metric_class_value(
         return format_number(xf, decimals=1, thousand_sep=thousand_sep, na=na)
     max_code = max(labels) if labels else 5
     return f"{format_number(xf, decimals=1, thousand_sep=thousand_sep, na=na)} / {max_code}"
+
+
+def metric_uses_day_of_year(metric_slug: Optional[str]) -> bool:
+    """Return whether a metric is stored as a day of the year and shown as a date (CHG-1345)."""
+    return str(_get_metric_cfg(metric_slug).get("units") or "").strip().lower() == DAY_OF_YEAR_UNITS
+
+
+def is_day_of_year_units(units: Optional[str]) -> bool:
+    """Return whether a units string (stored or displayed) marks a day-of-year value."""
+    return str(units or "").strip().lower() in {DAY_OF_YEAR_UNITS, DAY_OF_YEAR_DISPLAY_UNITS}
+
+
+def format_day_of_year(x: object, *, na: str = "—") -> str:
+    """Format a day of the year on a 365-day calendar as a date: 110 -> '20 Apr'.
+
+    The value is rounded to the nearest day. Values outside 1-365 are shown as plain numbers.
+    """
+    if _is_na(x):
+        return na
+    try:
+        xf = float(x)  # type: ignore[arg-type]
+    except Exception:
+        return na
+    if not math.isfinite(xf):
+        return na
+    day = int(round(xf))
+    if not 1 <= day <= 365:
+        return format_number(xf, decimals=0, na=na)
+    d = date(2001, 1, 1) + timedelta(days=day - 1)
+    return f"{d.day} {d.strftime('%b')}"
 
 
 def get_metric_display_units(
@@ -260,6 +292,8 @@ def format_metric_number(
     na: str = "—",
 ) -> str:
     """Format a metric value as a number without appending units."""
+    if metric_uses_day_of_year(metric_slug):
+        return format_day_of_year(x, na=na)
     scaled_x = get_metric_display_value(x, metric_slug=metric_slug, units=units)
     if decimals is not None:
         d = int(decimals)
@@ -289,6 +323,8 @@ def format_metric_value(
     na: str = "—",
 ) -> str:
     """Format a metric value with metric-aware decimals and optional units."""
+    if metric_uses_day_of_year(metric_slug):
+        return format_day_of_year(x, na=na)
     if _metric_uses_class_display(metric_slug):
         return _format_metric_class_value(
             x,
@@ -315,6 +351,8 @@ def format_metric_compact(
     na: str = "—",
 ) -> str:
     """Format a metric compactly, appending units only when needed for clarity."""
+    if metric_uses_day_of_year(metric_slug):
+        return format_day_of_year(x, na=na)
     if _metric_uses_class_display(metric_slug):
         return _format_metric_class_value(
             x,

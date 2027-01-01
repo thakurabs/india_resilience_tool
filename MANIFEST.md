@@ -848,7 +848,7 @@ and the Nagpur and Cuttack paragraphs. Place matching accepts possessives.
 | `colors.py` | Color scales, legends, and map-color helpers |
 | `exports.py` | PDF/ZIP export helpers |
 | `folium_featurecollection.py` | Streamlit-free FeatureCollection patching/filtering helpers |
-| `formatting.py` | Numeric/text formatting helpers |
+| `formatting.py` | Numeric/text formatting helpers; CHG-1346 a day-of-year metric (`DAY_OF_YEAR_UNITS`) is shown as a date (`format_day_of_year`) |
 | `style.py` | Shared plotting/style helpers |
 | `tables.py` | Rankings and comparison table formatting/builders |
 
@@ -1071,7 +1071,7 @@ See [README tests](README.md#tests) for the test commands.
 - `test_merge.py`
 - `test_contributing_model_counts.py`
 - `test_metrics_registry.py`
-- `test_new_heat_rain_metrics.py`: CHG-1345 days >= 40 °C, start of the 40 °C season (judged on all models together, blanks, calendars) and its shift, rainfall totals, monsoon dry spell
+- `test_new_heat_rain_metrics.py`: CHG-1345 days >= 40 °C, start of the 40 °C season (judged on all models together, blanks, calendars) and its shift, rainfall totals, monsoon dry spell; CHG-1346 the season start shown as a date in values, legend and charts, and the menu entries
 - `test_naming.py`
 - `test_optimized_bundle.py`
 - `test_paths_resolution.py`
@@ -1357,7 +1357,7 @@ For questions about the codebase:
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package marker |
-| `build_processed_optimised.py` | Build the minimized `processed_optimised` runtime bundle from legacy processed outputs plus current canonical geometry/context artifacts, including admin (district/block) yearly parity outputs, selector-index artifacts, persisted geometry `area_m2`, optional admin level/state filtering, exact-target scoped prune, and a post-build parity audit; artifact version 6 removes composites, the `frozen_rulers` manifest block and the `proposal_bundle` statistics contract |
+| `build_processed_optimised.py` | Build the minimized `processed_optimised` runtime bundle from legacy processed outputs plus current canonical geometry/context artifacts, including admin (district/block) yearly parity outputs, selector-index artifacts, persisted geometry `area_m2`, optional admin level/state filtering, exact-target scoped prune, and a post-build parity audit; artifact version 6 removes composites, the `frozen_rulers` manifest block and the `proposal_bundle` statistics contract; CHG-1346 records `exclusion_reason` for metrics blank by design and gives a state with no value anywhere the other states' value columns |
 | `assistant_permitted_metrics.py` | CHG-1013 read-only check of Ask IRT's permitted-metric list against a published-tool delivery |
 | `drop_excluded_models.py` | CHG-1332 staging tool: rebuilds published masters and yearly files without the models `config/model_policy.py` excludes, after checking that all models reproduce the published values |
 | `audit_processed_optimised_parity.py` | Audit the optimized runtime bundle against the legacy processed contract, with optional level/state filtering and optional scoped report output |

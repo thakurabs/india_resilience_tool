@@ -30,8 +30,10 @@ from india_resilience_tool.analysis.map_enrichment import (
     summarise_missing_selection,
 )
 from india_resilience_tool.viz.formatting import (
+    format_day_of_year,
     get_metric_display_meta,
     get_metric_display_units,
+    metric_uses_day_of_year,
 )
 from india_resilience_tool.analysis.metrics import risk_class_from_percentile
 from india_resilience_tool.app.color_range_controls import compute_color_range_defaults
@@ -876,6 +878,7 @@ def build_map_and_rankings(
             cmap_name=cmap_name,
             display_scale=display_scale,
             nlevels=DEFAULT_CHOROPLETH_NLEVELS,
+            value_formatter=format_day_of_year if metric_uses_day_of_year(variable_slug) else None,
         )
     if primary_legend_card_html:
         attach_legend_card_control(map_build.folium_map, primary_legend_card_html)

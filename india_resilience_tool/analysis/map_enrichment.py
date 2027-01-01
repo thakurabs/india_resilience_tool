@@ -134,6 +134,9 @@ _EXCLUSION_REASON_LABELS: dict[str, str] = {
     "coverage_below_gate_grid_gap_dominant": (
         "No data: climate grid coverage below the required share of this unit's area"
     ),
+    "heat_season_not_regular": (
+        "No data: 40°C is not reached here almost every year (three days in a row in 90% of the years 1990-2010)"
+    ),
 }
 
 

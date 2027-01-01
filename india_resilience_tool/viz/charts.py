@@ -23,6 +23,7 @@ from typing import Any, Mapping, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from india_resilience_tool.viz.formatting import format_day_of_year, is_day_of_year_units
 from india_resilience_tool.viz.style import (
     IRTFigureStyle,
     add_ra_logo,
@@ -1873,6 +1874,18 @@ def make_portfolio_scenario_grouped_bar(
     return fig
 
 
+def _day_of_year_axis(fig: Any, values: Sequence[float]) -> None:
+    """Label a y-axis holding days of the year with dates on the 1st and 15th of each month (CHG-1345)."""
+    from india_resilience_tool.viz.formatting import format_day_of_year
+
+    finite = [float(v) for v in values if v is not None and np.isfinite(float(v))]
+    if not finite:
+        return
+    lo, hi = min(finite) - 10.0, max(finite) + 10.0
+    ticks = [d for d in range(1, 366) if format_day_of_year(d).split()[0] in {"1", "15"} and lo <= d <= hi]
+    fig.update_yaxes(tickmode="array", tickvals=ticks, ticktext=[format_day_of_year(d) for d in ticks])
+
+
 def make_scenario_comparison_figure_plotly(
     panel_df: pd.DataFrame,
     metric_label: str,
@@ -1996,7 +2009,9 @@ def make_scenario_comparison_figure_plotly(
             line_c.append("rgba(0,0,0,0.95)" if is_selected else "rgba(0,0,0,0.65)")
 
             # Value label formatting (dashboard expectations)
-            if u and ("°" in u or "deg" in u.lower() or u.lower() in {"c", "°c"}):
+            if is_day_of_year_units(u):
+                text.append(format_day_of_year(v))
+            elif u and ("°" in u or "deg" in u.lower() or u.lower() in {"c", "°c"}):
                 text.append(f"{float(v):.2f}")
             else:
                 text.append(f"{float(v):.2f}")
@@ -2019,7 +2034,7 @@ def make_scenario_comparison_figure_plotly(
                 hovertemplate=(
                     "<b>%{x}</b><br>"
                     + f"Scenario: {SCENARIO_DISPLAY.get(scen_norm, scen_norm)}<br>"
-                    + "Value: %{y}" + (f" {u}" if u else "")
+                    + ("Value: %{text}" if is_day_of_year_units(u) else "Value: %{y}" + (f" {u}" if u else ""))
                     + "<extra></extra>"
                 ),
             )
@@ -2046,6 +2061,8 @@ def make_scenario_comparison_figure_plotly(
 
     if y_range is not None:
         fig.update_yaxes(range=list(y_range))
+    if is_day_of_year_units(u):
+        _day_of_year_axis(fig, y_vals_all)
 
     # Ensure x-axis categories keep the canonical order and labels are centered.
     fig.update_xaxes(
@@ -2146,6 +2163,7 @@ def create_trend_figure_for_index_plotly(
     period_lbl = (compare_period_label or "").strip()
     has_compare = (compare_period_mean is not None) and bool(period_lbl)
     u = (units or "").strip()
+    day_values: list[float] = []
 
     # Historical
     if not hist.empty:
@@ -2191,10 +2209,11 @@ def create_trend_figure_for_index_plotly(
                         line={"color": _hex_to_rgba(hist_color, 0.16), "width": 1},
                         meta=str(m),
                         showlegend=False,
+                        text=[format_day_of_year(v) for v in d["value"]] if is_day_of_year_units(u) else None,
                         hovertemplate=(
                             "<b>%{meta}</b><br>"
                             + "Year: %{x:.0f}<br>"
-                            + "Value: %{y}" + (f" {u}" if u else "")
+                            + ("Value: %{text}" if is_day_of_year_units(u) else "Value: %{y}" + (f" {u}" if u else ""))
                             + "<extra></extra>"
                         ),
                     )
@@ -2205,8 +2224,10 @@ def create_trend_figure_for_index_plotly(
         if has_compare:
             customdata = delta.to_numpy().reshape(-1, 1)
 
-        hover = "<b>%{x:.0f}</b><br>" + f"Value: %{{y}}<br>"
-        if has_compare:
+        hover = "<b>%{x:.0f}</b><br>" + ("Value: %{text}<br>" if is_day_of_year_units(u) else "Value: %{y}<br>")
+        if has_compare and is_day_of_year_units(u):
+            hover += f"Δ vs {period_lbl} mean: %{{customdata[0]:+.0f}} days<extra></extra>"
+        elif has_compare:
             hover += f"Δ vs {period_lbl} mean: %{{customdata[0]}}<extra></extra>"
         else:
             hover += "<extra></extra>"
@@ -2219,9 +2240,11 @@ def create_trend_figure_for_index_plotly(
                 name=SCENARIO_DISPLAY.get("historical", "Historical"),
                 line={"color": hist_color, "width": 2},
                 customdata=customdata,
+                text=[format_day_of_year(v) for v in hist["mean"]] if is_day_of_year_units(u) else None,
                 hovertemplate=hover,
             )
         )
+        day_values.extend(float(v) for v in hist["mean"].dropna())
 
     scen_norm = str(scenario_name).strip().lower()
     scen_color = SCENARIO_COLORS_HEX.get(scen_norm, "#d62728")
@@ -2268,10 +2291,11 @@ def create_trend_figure_for_index_plotly(
                         line={"color": _hex_to_rgba(scen_color, 0.16), "width": 1},
                         meta=str(m),
                         showlegend=False,
+                        text=[format_day_of_year(v) for v in d["value"]] if is_day_of_year_units(u) else None,
                         hovertemplate=(
                             "<b>%{meta}</b><br>"
                             + "Year: %{x:.0f}<br>"
-                            + "Value: %{y}" + (f" {u}" if u else "")
+                            + ("Value: %{text}" if is_day_of_year_units(u) else "Value: %{y}" + (f" {u}" if u else ""))
                             + "<extra></extra>"
                         ),
                     )
@@ -2282,8 +2306,10 @@ def create_trend_figure_for_index_plotly(
         if has_compare:
             customdata = delta.to_numpy().reshape(-1, 1)
 
-        hover = "<b>%{x:.0f}</b><br>" + "Value: %{y}<br>"
-        if has_compare:
+        hover = "<b>%{x:.0f}</b><br>" + ("Value: %{text}<br>" if is_day_of_year_units(u) else "Value: %{y}<br>")
+        if has_compare and is_day_of_year_units(u):
+            hover += f"Δ vs {period_lbl} mean: %{{customdata[0]:+.0f}} days<extra></extra>"
+        elif has_compare:
             hover += f"Δ vs {period_lbl} mean: %{{customdata[0]}}<extra></extra>"
         else:
             hover += "<extra></extra>"
@@ -2296,15 +2322,19 @@ def create_trend_figure_for_index_plotly(
                 name=scen_label,
                 line={"color": scen_color, "width": 2},
                 customdata=customdata,
+                text=[format_day_of_year(v) for v in scen["mean"]] if is_day_of_year_units(u) else None,
                 hovertemplate=hover,
             )
         )
+        day_values.extend(float(v) for v in scen["mean"].dropna())
 
     y_label = idx_label
     if u and f"({u})" not in y_label:
         y_label = f"{y_label} ({u})"
 
     hovermode = "closest" if show_model_members else "x unified"
+    if is_day_of_year_units(u):
+        _day_of_year_axis(fig, day_values)
     apply_irt_plotly_layout(
         fig,
         title="Trend over time",
