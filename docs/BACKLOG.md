@@ -46,7 +46,7 @@ Entry fields:
 - `Why deferred`: found while measuring CHG-1279..1303 (2026-12-28..30); each case needs its own design and a reviewed replay snapshot change (AE-33). Where a reply fails twice the code-written findings are shown, so users see correct values but lose the written answer.
 - `Problems`:
   - "A vs B" comparisons: "Kolkata starts with more 35 °C days (62.1 vs 54.7)" is refused because 54.7 is Visakhapatanam's value and the sentence names Kolkata. Turn 4 of the 2026-12-29 Vizag and Kolkata conversation falls back in every Qwen run (record: `assistant/evaluations/scores/chg1303_place_gaps_and_concern_20261229.md`).
-  - Rounded values: "about 80 days" for 82.3 is refused as a new number (prompt rule 1); turn 3 of the same conversation falls back in every Qwen run. Needs a decision: allow a stated rounding of a tool value, or keep refusing.
+  - Rounded values: "about 80 days" for 82.3 is refused as a new number (prompt rule 1); turn 3 of the same conversation falls back in every Qwen run. Decided (user, 2027-01-02): keep refusing. A whole number that rounds the value already passes ("61 days" for 61.4); rounding to a round ten ("about 60") and bounds ("over 100 days") stay refused.
   - Sea-level reference years: "1995" and "2014" (the reference period IRT's own sea-level note gives) are refused in profile answers; "is Chennai a dangerous place to live because of sea level rise?" falls back in every Qwen run, and the 2026-12-29 Visakhapatnam CLI turn was sent back for it. Ranking results allow the measure cards' numbers; whether profile results do not is to be confirmed.
   - Negated risk wording: a Hindi decline saying IRT gives "no overall risk score" was flagged by the risk check and the turn ended "Sorry" (persona run 8, PD-10 turn 1, 3 of 3).
 - `Dependency / trigger`: none; start with the sea-level years (a fact fix), then decide on rounding.
@@ -310,6 +310,15 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 - `Done when`: T35-T37 pass on both runs at low reasoning without lowering the probe or dev scores beyond noise.
 
 ## Later
+
+### BL-0051 — Ask IRT: prompt and context caching with hosted inference
+- `Area`: Ask IRT, model serving, speed and cost
+- `Why deferred`: Ask IRT runs on a local Ollama server today. There the first question after a model load spends about 3.0 s reading the fixed system prompt and tool definitions (about 5,100 tokens), against 0.5 s once cached; CHG-1355 primes that cache in the CLI chat through `OllamaModel.prime`. A hosted client has no `prime`, so it does nothing there.
+- `Design rule to keep`: the system prompt and tool definitions come first in every request and stay byte-for-byte identical; anything that changes per turn (dates, user data, earlier results) goes after them, so a provider's prefix caching can match. Checked 2027-01-02: it holds (the prompt is built from the catalogue with no date, and its hash is the same on every turn). Known gap: `compact_history` shortens earlier tool results before each turn, which rewrites messages inside the history, so only the fixed start is cacheable across turns; the rest of the conversation is read again every turn.
+- `Check first` (from each provider's current documentation, not memory; whether Vertex AI or Alibaba Cloud offer these, and on what terms, is unverified): whether caching is automatic or needs a cache created explicitly; the minimum prefix that can be cached and how long a cache lives; how cached tokens are billed; whether tool definitions count as part of the cached prefix.
+- `Measure, don't assume`: time to first token and cost, with and without caching, on the 71 single-user baseline questions (`D:\projects\irt_n2_phase0\runs\speed_baseline_20270102\`, `baseline.py` and `analyse.py`), including the long conversations, so the cost of the compaction gap shows.
+- `Dependency / trigger`: when hosted inference (Vertex AI, Alibaba Cloud or another provider) is chosen or trialled.
+- `Done when`: for each provider trialled, a recorded decision: create a cache at start-up (the counterpart of priming), rely on automatic caching, or skip it because the gain is small, with the measured time and cost behind it; and a decision on whether to keep compacting earlier results or to change it so more of the history can be cached.
 
 ### BL-0042 — Try a storm-resolving WRF run for Bargur-like missed heavy rain (ReEWS)
 - `Area`: early warning, rainfall forecasting, research
