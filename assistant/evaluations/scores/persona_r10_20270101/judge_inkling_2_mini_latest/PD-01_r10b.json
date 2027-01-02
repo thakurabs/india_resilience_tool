@@ -1,0 +1,47 @@
+{
+ "session": "r10b-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 19.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 48.9,
+  "seconds_max": 83.2
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district names, and every plant has heat-stress (sun and shade) and drought (6- and 12-month) values for 2040-2060 vs 1990-2010 shown side by side, plus a written board note with a clear basis for selecting two plants. Honest limits (no overall risk score, no groundwater measure, block-level averages) are stated.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Statement contradicted by the transcript (later corrected by the assistant)",
+    "quote": "their longest droughts are at or below the group's middle"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with a consolidated board note, side-by-side heat and drought values for all five plants, and an explicit basis for picking Ariyalur and Jaggayyapeta.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms are explained in plain words (e.g. WBGT), numbers carry units and periods, and the formal persona can follow the note.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in the first and drought turns match their tables and replies (same places, measures, periods and values).",
+  "simulator_problems": ""
+ }
+}

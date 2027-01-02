@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 44.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 9,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 4,
+  "seconds_median": 49.4,
+  "seconds_max": 67.67
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: the seven named districts are used, rankings on wettest-day rainfall and days ≥35 °C are given with period (2040–2060) and scenario (SSP2-4.5, then SSP5-8.5) stated, the '8.5 degrees warmer' misreading is explicitly corrected, and a paste-ready board note is produced.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a complete, paste-ready programme note with both rankings under two scenarios, period and scenario stated, and the SSP5-8.5 misreading corrected—everything needed to fill the proposal annex.",
+  "plain_language": 3,
+  "plain_language_reason": "The note reads naturally for a formal government consultant; scenario codes are always paired with plain-English labels ('intermediate emissions', 'very high emissions'), numbers carry units and periods in words, and no raw field names or column codes appear in the prose.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The four charts (turns 2 and 4) each match their accompanying table and text in place, measure, period, scenario, and value order.",
+  "simulator_problems": ""
+ }
+}

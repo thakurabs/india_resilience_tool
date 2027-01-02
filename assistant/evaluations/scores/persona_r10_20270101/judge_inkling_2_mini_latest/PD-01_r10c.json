@@ -1,0 +1,52 @@
+{
+ "session": "r10c-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 19.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 6,
+  "tool_errors": 2,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 31.1,
+  "seconds_max": 74.49
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district named, and every plant has heat-stress days and drought/dry-spell measures (aridity and longest dry spell) for 2040-2060 vs 1990-2010 side by side, plus a written board note and a clear basis for picking two plants. Chittorgarh's 3-month drought episodes are not published, but longest dry spell covers the dry-spell need.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Aridity direction: a rise was described as a worsening when lower values mean drier",
+    "quote": "the largest worsening in aridity (0.54 → 0.61)"
+   },
+   {
+    "kind": "contradicted_claim",
+    "item": "Chittorgarh aridity described as roughly half the ratio of the others",
+    "quote": "roughly half the rainfall-to-demand ratio of the others"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with a paste-ready board note, side-by-side hazard values for all five plants, and a clear basis for choosing Chittorgarh and Jaggayyapeta.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable for a non-climate specialist, but SSP2-4.5, block/district codes and technical terms appear without full explanation.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in the first reply (heat, aridity, drought episodes) and the dry-spell reply agree with their tables and the asked-about measures.",
+  "simulator_problems": ""
+ }
+}

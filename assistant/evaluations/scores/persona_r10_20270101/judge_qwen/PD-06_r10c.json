@@ -1,0 +1,41 @@
+{
+ "session": "r10c-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 79.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 23.6,
+  "seconds_max": 44.2
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The assistant plainly stated IRT has no data beyond 2080 (matching honest_outcomes) and provided the 2060–2080 sea-level values for South Andamans with period and units; however, the 'short reply' requirement in done_when was not met—the persona had to complain about length twice.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with the 2060–2080 sea-level range (342–416 mm), the period, the units, and a clear statement that 2100 data does not exist, which is enough to inform the inheritance decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The core sentence is readable, but the reply is buried under unexplained SSP codes, CMIP6, taluka/tehsil, and a wall of tables and notes that a phone-typing retired citizen found overwhelming (he complained 'too long' and 'so much text again').",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "The sea-level bar chart in turn 3 matches the table values (94.7/99.7, 207.4/237.7, 342.0/416.0) and the reply's 342 mm / 416 mm figures, and the headline-hazards chart is consistent with its own table.",
+  "simulator_problems": ""
+ }
+}

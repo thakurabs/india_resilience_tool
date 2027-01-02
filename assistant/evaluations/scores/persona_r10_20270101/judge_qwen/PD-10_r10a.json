@@ -1,0 +1,41 @@
+{
+ "session": "r10a-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 56.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "charts_shown": 3,
+  "seconds_median": 25.1,
+  "seconds_max": 57.41
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure, provided very-heavy-rain-day projections for Joshimath block as related evidence (without calling them a landslide measure), and after the persona switched, provided two cold measures (winter overnight low and cold nights) for Joshimath with periods stated. It also honestly declined evacuation advice both times.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received usable heavy-rain and cold projections with periods and scenarios for Joshimath, knows IRT cannot give landslide data or plan advice, and can fill the district plan annex with the figures provided.",
+  "plain_language": 3,
+  "plain_language_reason": "Replies are in Hindi/Hinglish; technical terms (SSP scenarios, 'very heavy rain days', 'cold nights') are explained in a few Hindi words; numbers carry units (days, °C) and periods in words; the persona reads Hindi script natively.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All three charts (turn 2: very heavy rain days; turn 3: winter overnight low and cold nights) match their tables in place, measure, period, and values, and the overnight-low chart's note about bars starting at -13.4 °C is accurate and transparent.",
+  "simulator_problems": ""
+ }
+}

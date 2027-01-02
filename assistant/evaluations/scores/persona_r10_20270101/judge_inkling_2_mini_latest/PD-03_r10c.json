@@ -1,0 +1,47 @@
+{
+ "session": "r10c-PD-03",
+ "persona": "PD-03",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 28.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 9,
+  "tool_calls": 19,
+  "tool_errors": 2,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 10,
+  "seconds_median": 49.7,
+  "seconds_max": 98.33
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "Future heat values for Banda vs 1990-2010 with period and scenario named (2020-2040 and 2040-2060, SSP2-4.5), block rankings for day and night heat in both periods, a clear IRT-based answer on the 'double by 2030' claim (conservative; 3.1x/2.4x), a written annex summary, and an honest statement that the heat-season start date is not available. Advice on cooling centres/work hours was declined with guidance pointers.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "District-level hot-nights comparison used block values (Bisanda) instead of the district value",
+    "quote": "Raat 25 °C upar | 144.6 | 159.9"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with district and block-level day/night heat values for both periods, a claim verdict, an honest season-start limitation and two ready-to-attach annex summaries.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish with plain wording; technical terms (wet-bulb) are explained and numbers carry units and periods.",
+  "user_turns": 10,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 1, 2, 3 and 5 match their tables and replies (e.g. turn 1 headline chart 138.4/157.5/218.6; turn 5 block charts match the 2040-2060 tables).",
+  "simulator_problems": ""
+ }
+}

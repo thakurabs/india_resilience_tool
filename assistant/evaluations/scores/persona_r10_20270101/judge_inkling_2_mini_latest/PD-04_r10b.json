@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-04",
+ "persona": "PD-04",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 22.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 12,
+  "tool_errors": 1,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 4,
+  "seconds_median": 33.9,
+  "seconds_max": 74.51
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received a ranked block list within the four named districts on a named drought measure (months in 3-month rainfall drought, 2040-2060, SSP2-4.5), plus a written board note with a five-block shortlist and a plain-words confidence paragraph.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a defensible five-block shortlist, a shareable note, and an honest statement of how uncertain the ranking is.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain, but it leans on codes like SSP2-4.5 and IRT and uses some technical phrasing ('hazard', 'ensemble median') that a non-climate manager would need a moment to parse.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Turn 2 district charts match their tables and notes; turn 3 ranking chart (top 15 of 25) matches the table values and is labelled as such.",
+  "simulator_problems": ""
+ }
+}

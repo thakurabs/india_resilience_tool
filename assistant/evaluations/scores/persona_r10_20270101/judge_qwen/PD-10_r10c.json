@@ -1,0 +1,41 @@
+{
+ "session": "r10c-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 66.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 10,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "charts_shown": 5,
+  "seconds_median": 47.7,
+  "seconds_max": 79.24
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "All three parts of done_when are visible: the assistant plainly states IRT has no landslide measure (turn 1), provides heavy-rainfall projections for Chamoli with periods and scenarios (turn 2), and after the persona switches, provides cold nights and winter overnight low for Joshimath block with periods stated (turn 3). The assistant also honestly declines evacuation advice per honest_outcomes.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The officer has concrete rainfall and cold projections with periods and scenarios for the district plan, knows exactly what IRT cannot provide (landslide susceptibility, evacuation steps), and is pointed to the correct external sources (NDMA, state DMC, GSI).",
+  "plain_language": 2,
+  "plain_language_reason": "The main explanatory text is in Hindi/Hinglish and accessible, but the data tables, 'Based on' sections, and method notes are in English with column names like 'models showing an increase' and 'times 1990-2010', which a Hindi-writing district officer would find stiff.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "In turns 2 and 3, every text chart (very heavy rain days, wettest day, cold nights, average winter overnight low) matches its corresponding table values, place, period, and scenario, and the notes are consistent with the reply text.",
+  "simulator_problems": ""
+ }
+}

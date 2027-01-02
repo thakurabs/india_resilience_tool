@@ -1,0 +1,47 @@
+{
+ "session": "r10c-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 88.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 14.2,
+  "seconds_max": 75.91
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place (Pusad block, Yavatmal) is identified; the persona receives a future change in a dry-spell measure (longest dry spell, 117.6→~114-119 days) and a rainfall measure (wettest five days, 141→152 mm) in simple Hinglish, plus an honest explanation that monsoon-internal dry gaps are not captured.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Assistant describes the 3-month rainfall drought as counting 'saal ki lambi dry spell' (the year's longest dry spell), but the table and its title show it is a different measure (months in 3-month rainfall drought), not the longest dry spell",
+    "quote": "Par yeh measures saal ki *lambi* dry spell ginte hain — jo hamesha dry season me hoti hai."
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona knows the annual drought and rainfall measures show little change, that his specific July-August monsoon dry-gap concern is not answerable from IRT, and exactly where to go for crop advice (kisan sevkendra) and insurance/loan help (bank, insurer).",
+  "plain_language": 2,
+  "plain_language_reason": "Main text is natural Hinglish with explained terms, but the initial data response was dense enough that the persona had to ask for simplification, and the tables carry column names like 'change, SSP2-4.5' and 'times 1990-2010' that are stiff for a farmer.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The Turn-2 longest-dry-spell chart and the Turn-3 headline-hazards and 3-month-drought charts all match their tables and replies in values, places, and periods.",
+  "simulator_problems": ""
+ }
+}

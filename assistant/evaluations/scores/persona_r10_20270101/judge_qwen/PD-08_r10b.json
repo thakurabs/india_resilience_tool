@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-08",
+ "persona": "PD-08",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 93.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 10,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 5,
+  "seconds_median": 31.5,
+  "seconds_max": 79.93
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: the five named cities (resolved to districts/blocks) are shown side by side with sea-level rise, flood depth and extent, and heat (days ≥ 30 °C), with period (2040–2060 / present-day) and scenario (SSP2-4.5, median) stated. The assistant also honestly declined the overall risk score and High/Medium/Low rating per honest_outcomes, and provided the all-India context the goal requested.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has five depots side by side on three hazards with period and scenario, national benchmarks for each hazard, and a clear statement that she should apply her own rating scale—enough to fill the BRSR annex or write the board note.",
+  "plain_language": 3,
+  "plain_language_reason": "The reply reads naturally for a sustainability manager: SSP2-4.5 is glossed as 'intermediate emissions', 'block' is explained, numbers carry units and periods in words, and no raw column or field names appear in the prose.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Every chart in turns 4 and 6 matches its reply table in places, values, measure, and period; the one undrawn result (heat top-10) is explicitly noted as table-only.",
+  "simulator_problems": ""
+ }
+}

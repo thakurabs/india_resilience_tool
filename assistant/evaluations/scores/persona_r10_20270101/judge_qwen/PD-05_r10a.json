@@ -1,0 +1,41 @@
+{
+ "session": "r10a-PD-05",
+ "persona": "PD-05",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 84.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 11,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 4,
+  "seconds_median": 35.6,
+  "seconds_max": 70.0
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "met",
+  "outcome_reason": "The persona received future changes in multiple heavy-rainfall measures (wettest day, very heavy rain days, longest wet spell) for Kamrup Metro, the river-flood present-day snapshot (27.6%), all in plain words with explicit statement that values cover the district not his street. All four honest_outcomes were also met: IRT explained, buying advice declined, street-level limitation stated, dam question declined.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete rainfall projections for his district, clear knowledge of what IRT cannot provide (street-level drainage, dam effects, buying advice), and practical next steps (check drainage, ask builder), which he confirmed in his final message.",
+  "plain_language": 3,
+  "plain_language_reason": "The main prose is natural and accessible; scenario codes (SSP2-4.5, SSP5-8.5) always appear in parentheses after plain-language names; the persona's final message shows he understood the key points without confusion.",
+  "user_turns": 7,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The charts in turns 2 and 4 (headline hazards, wettest day, very heavy rain days) all match their tables and replies, and suit the questions of showing changes over periods and across scenarios.",
+  "simulator_problems": ""
+ }
+}

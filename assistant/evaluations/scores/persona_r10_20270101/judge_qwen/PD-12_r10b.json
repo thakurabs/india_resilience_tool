@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 68.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "charts_shown": 5,
+  "seconds_median": 15.2,
+  "seconds_max": 28.7
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place (Pusad block, Yavatmal) is identified; the persona receives a future change in a dry-spell measure (longest dry spell 117.6→117.7/110.5 days) and a drought measure (3-month rainfall drought 4.2→3.8/3.0 months) plus rainfall measures (heavy rain days, wettest day, rain from very wet days), all in simple Hinglish. The assistant also honestly explains that IRT cannot isolate July-August monsoon dry gaps.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with concrete dry-spell and rainfall data for his block, a clear explanation of what IRT can and cannot show (monsoon dry gaps, total annual rainfall, crop advice, insurance), and knows where to go for the rest.",
+  "plain_language": 3,
+  "plain_language_reason": "The assistant writes in natural Hinglish ('bhai', 'sukha gap', 'tez barish wale din'), explains every technical term in a few words, pairs scenario codes with plain labels ('intermediate emissions'), and gives numbers with units and periods in words.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All five charts (turns 2 and 3) match their tables and replies in place, measure, period, and values, and each fits the question asked (dry-spell trend, drought trend, heavy-rain trends).",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "session": "r10a-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 79.8,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 20.2,
+  "seconds_max": 42.71
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received the sea-level change IRT publishes for South Andamans (342–416 mm for 2060–2080) with period and units in plain words in a one-line reply, and the assistant said plainly that IRT's projections stop at 2080 and it will not extrapolate to 2100, matching the first honest_outcome.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona settled with the 2060–2080 figure (342–416 mm), knows 2100 is unavailable, and has a concrete number with period and scenario to inform his decision about what to leave his daughter.",
+  "plain_language": 2,
+  "plain_language_reason": "The core one-line answers are plain, but the replies carry unexplained codes (SSP2-4.5, SSP5-8.5), the term 'median of the climate models', and 'IPCC AR6', and the turn-3 reply was a long multi-hazard table the persona had to reject as 'too long'.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The turn-5 sea-level chart matches its table values and directly fits the persona's question; the turn-3 hazards chart is broader but does not contradict its reply and sea level is correctly noted as not drawn.",
+  "simulator_problems": ""
+ }
+}

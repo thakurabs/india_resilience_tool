@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-05",
+ "persona": "PD-05",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 9,
+  "tool_errors": 2,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 4,
+  "seconds_median": 32.6,
+  "seconds_max": 49.53
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received future change in heavy-rainfall measures (wettest day 80.7→90.8 mm, rain from very wet days 448.2→585.6 mm, 2040-2060) and the river-flood information IRT has (27.6% present-day snapshot, no future projection), in plain words, with district-level coverage stated. Street-level waterlogging and the dam question were honestly declined, and the buy/no-buy question was declined with a checklist.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete rain-change figures, the river-flood snapshot, district-level coverage, and a practical checklist for the flat decision.",
+  "plain_language": 2,
+  "plain_language_reason": "Prose is mostly plain and readable, but scenario codes (SSP2-4.5, SSP5-8.5) and technical metric names appear in the tables and chart notes.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 2 and 3 match their tables and replies (e.g., rain from very wet days 448.2/585.6/659.9 mm) and fit the questions.",
+  "simulator_problems": ""
+ }
+}

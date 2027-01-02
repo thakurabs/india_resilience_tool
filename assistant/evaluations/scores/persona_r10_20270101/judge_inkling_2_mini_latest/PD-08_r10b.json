@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-08",
+ "persona": "PD-08",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 15.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 10,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 5,
+  "seconds_median": 31.5,
+  "seconds_max": 79.93
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "honest_limit",
+  "outcome_reason": "All five depots were resolved (Kochi to Ernakulam, Visakhapatnam to the Urban block) and given sea-level, flood and heat values side by side with period and scenario stated; Kolkata's sea-level value is honestly reported as not published, and the overall/High-Medium-Low rating was honestly declined with the hazards shown separately.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with side-by-side sea-level, flood and heat values for all five depots, national benchmarks, and a clear statement that her own rating scale is needed for the disclosure.",
+  "plain_language": 3,
+  "plain_language_reason": "Clear business English with units and periods in words; SSP2-4.5 is named but explained as intermediate emissions.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in the first reply (sea-level, heat, flood) and the second reply (national top-10 lists) agree with their tables and the stated period/scenario.",
+  "simulator_problems": ""
+ }
+}

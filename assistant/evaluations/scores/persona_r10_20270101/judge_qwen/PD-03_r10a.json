@@ -1,0 +1,41 @@
+{
+ "session": "r10a-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 104.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 16,
+  "tool_errors": 2,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 7,
+  "seconds_median": 55.3,
+  "seconds_max": 152.5
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: district-level future heat values with period and scenario named (turns 1, 6, 7), block rankings for two heat measures (turn 2, turns 6-7), a data-based answer on the 'double by 2030' claim showing IRT values are 3-4× not 2× (turn 3), and a written annex text the persona can paste (turns 6-7). The heat-season start date was honestly explained as unavailable (turn 5).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a paste-ready annex covering district and all 8 blocks across two future periods and three heat measures, a verified answer on the newspaper claim, and clear knowledge of what IRT cannot provide (season start, policy advice).",
+  "plain_language": 3,
+  "plain_language_reason": "The assistant speaks natural Hinglish, explains technical terms in parentheses (wet-bulb, WBGT), names scenarios in plain words alongside codes, and the formal annex text is in English as expected for an official document.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All charts in turns 1, 2, and 3 match their corresponding tables and reply text in values, places, periods, and scenarios; no chart was needed in the written-annex turns 6-7.",
+  "simulator_problems": ""
+ }
+}

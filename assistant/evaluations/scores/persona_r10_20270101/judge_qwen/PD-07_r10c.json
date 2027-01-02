@@ -1,0 +1,41 @@
+{
+ "session": "r10c-PD-07",
+ "persona": "PD-07",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 40.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 1,
+  "seconds_median": 54.6,
+  "seconds_max": 60.39
+ },
+ "judge": {
+  "persona_id": "PD-07",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: the method answer names the 1990-2010 fitting period, 3/6/12-month accumulation windows, and the ensemble mean (with median also available); the persona's 1961-1990 assumption is explicitly corrected; and SPI-based values for Kodagu, Wayanad and Uttara Kannada are provided. The all-India request is handled via an honest_outcome (pointing to the IRT dashboard and Guidance Note).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona receives a fully cited method description, a corrected base period, district-level values with scenario and period stated, and a pointer to the full 784-district dataset—everything needed to cite IRT in a paper or reconstruct the analysis.",
+  "plain_language": 3,
+  "plain_language_reason": "The register (SPI, Gamma fit, Φ⁻¹(H(x)), SSP2-4.5, area-weighted) is exactly the vocabulary a CMIP6 hydroclimate postdoc expects; no raw column names or unexplained codes appear in prose.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The chart in turn 3 (values for three districts, 1990-2010 vs 2040-2060) matches the table and reply exactly in places, indicators, values, and the median/SSP2-4.5 notes.",
+  "simulator_problems": ""
+ }
+}

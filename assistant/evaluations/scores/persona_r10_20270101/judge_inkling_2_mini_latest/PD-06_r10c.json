@@ -1,0 +1,41 @@
+{
+ "session": "r10c-PD-06",
+ "persona": "PD-06",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 22.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 23.6,
+  "seconds_max": 44.2
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The assistant gave the published South Andamans sea-level rise (342 mm SSP2-4.5 / 416 mm SSP5-8.5, 2060-2080) and plainly said IRT publishes nothing after 2080, but the reply was not short and never said the value is for the district, not his house.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left knowing the published 2060-2080 rise for South Andamans and that 2100 is not available.",
+  "plain_language": 1,
+  "plain_language_reason": "The reply was a long wall of tables, codes and technical terms despite the persona asking for one line.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "The sea-level chart in the third assistant turn matches the table and the prose (342.0/416.0 mm for 2060-2080).",
+  "simulator_problems": ""
+ }
+}

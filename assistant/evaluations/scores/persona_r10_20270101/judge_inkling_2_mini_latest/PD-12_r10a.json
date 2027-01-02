@@ -1,0 +1,41 @@
+{
+ "session": "r10a-PD-12",
+ "persona": "PD-12",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 11.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 4,
+  "seconds_median": 12.4,
+  "seconds_max": 39.45
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "honest_limit",
+  "outcome_reason": "Place identified (Yavatmal, then Pusad block) and future changes in a dry-spell/drought measure (longest dry spell; 3-month rainfall drought) and a rainfall measure (rain from very wet days) were given in simple words. July-August monsoon dry gaps and annual total rainfall were honestly explained as not covered, and crop advice and insurance/loan waiver were honestly declined.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete future projections for Pusad (wet-day rainfall rising, 3-month drought months falling) plus honest limits and pointers for what IRT cannot give.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish prose is simple and explains technical terms (e.g., dry spell vs monsoon breaks) in plain words; codes appear only in tables/notes, not in the prose.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 2, 3 and 6 match their tables and replies (same place, measure, periods and values).",
+  "simulator_problems": ""
+ }
+}

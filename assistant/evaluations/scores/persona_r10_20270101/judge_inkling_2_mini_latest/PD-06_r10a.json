@@ -1,0 +1,41 @@
+{
+ "session": "r10a-PD-06",
+ "persona": "PD-06",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 14.7,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 20.2,
+  "seconds_max": 42.71
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "partly",
+  "outcome_reason": "The persona received the latest published period (2060–2080, ~342 mm intermediate / ~416 mm very high) and was told 2100 is not published, but the reply was long rather than one line, and the note that the value is for the district, not his house, was never given.",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "The persona left with the latest published sea-level figure and the 2080 cutoff, but had to wade through a long table and chart to get it.",
+  "plain_language": 2,
+  "plain_language_reason": "Numbers carry units and periods, but SSP codes, 'median of the climate models' and table/chart jargon make it heavier than a one-line answer.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "The chart in the 2060–2080 reply matches the table and the reply's values and period.",
+  "simulator_problems": ""
+ }
+}

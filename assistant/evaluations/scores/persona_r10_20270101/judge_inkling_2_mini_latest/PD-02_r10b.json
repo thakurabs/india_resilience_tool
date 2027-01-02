@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-02",
+ "persona": "PD-02",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 11.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 30.4,
+  "seconds_max": 53.71
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "River-flood measures for all three places (Bhiwandi, Khed/Chakan, Hosur) and heat measures for all three were both given, with each place correctly resolved (Chakan to Khed block in Pune district, confirmed by the persona) and each value tied to its place.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has side-by-side flood and heat figures for all three towns and can write the comparison note.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain, but codes like JRC, SSP2-4.5 and CMIP6 appear in the notes without full explanation.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in the flood and heat replies match their tables and titles (turn 3 and turn 4).",
+  "simulator_problems": ""
+ }
+}

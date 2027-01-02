@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 80.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "charts_shown": 4,
+  "seconds_median": 45.5,
+  "seconds_max": 76.66
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure (turn 1), provided heavy-rainfall data for Joshimath block with periods 1990-2010 to 2060-2080 (turn 2), and after the persona switched, provided cold-nights and winter-low data for Joshimath with the period stated (turn 4). All parts of done_when are visible.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The officer now has concrete rainfall and cold data for Joshimath with periods and scenarios for the district plan, knows IRT cannot supply landslide data, and knows evacuation steps must come from official plans.",
+  "plain_language": 2,
+  "plain_language_reason": "Replies are in Hindi and understandable, but SSP2-4.5/SSP5-8.5 codes appear without full explanation and table headers remain in English, which a district officer can parse but is not fully plain.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All four charts (turns 2 and 4) match their tables and prose replies in place, measure, period, and values.",
+  "simulator_problems": ""
+ }
+}

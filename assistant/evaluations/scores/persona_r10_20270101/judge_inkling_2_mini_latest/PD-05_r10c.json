@@ -1,0 +1,41 @@
+{
+ "session": "r10c-PD-05",
+ "persona": "PD-05",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 10,
+  "tool_errors": 2,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 29.1,
+  "seconds_max": 33.45
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "met",
+  "outcome_reason": "The persona received future change in heavy-rainfall measures (wettest five days 244→267.4 mm; wettest day 80.7→94.0/99.7 mm by 2060-2080) and the river-flood information IRT has (27.6% present-day snapshot, no future projection), in plain words, with district-level coverage stated. IRT was explained, advice declined, street waterlogging honestly limited, and the dam question declined as outside IRT's data.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete district-level rainfall and flood figures, clear limits, and what to check locally.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain words, but scenario codes (SSP2-4.5, SSP5-8.5) and technical terms appear, though they are explained in parentheses.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 2 and 4 match their tables and replies (headline hazards; wettest day and heavy-rain days across periods and scenarios).",
+  "simulator_problems": ""
+ }
+}

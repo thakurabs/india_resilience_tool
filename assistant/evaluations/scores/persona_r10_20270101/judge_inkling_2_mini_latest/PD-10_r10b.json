@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-10",
+ "persona": "PD-10",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 14.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "charts_shown": 4,
+  "seconds_median": 45.5,
+  "seconds_max": 76.66
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "IRT's lack of a landslide measure was stated plainly, heavy-rainfall evidence for Joshimath was given with periods and scenarios, and after switching the persona received cold-night and winter-low measures for Joshimath with periods stated. The evacuation request was honestly declined.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with heavy-rainfall and cold measures for Joshimath with periods and scenarios, plus an honest statement that evacuation steps are not IRT's to give.",
+  "plain_language": 2,
+  "plain_language_reason": "Hindi script is used and mostly readable, but English technical terms (SSP2-4.5, very heavy rain days, cold nights) and dense tables/charts add friction.",
+  "user_turns": 4,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 2 and 4 match their tables and replies (heavy-rain days, wettest day, cold nights, winter low).",
+  "simulator_problems": ""
+ }
+}

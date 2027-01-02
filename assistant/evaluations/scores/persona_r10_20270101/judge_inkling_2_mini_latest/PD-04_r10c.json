@@ -1,0 +1,52 @@
+{
+ "session": "r10c-PD-04",
+ "persona": "PD-04",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 27.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 15,
+  "tool_errors": 1,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 9,
+  "seconds_median": 56.3,
+  "seconds_max": 73.34
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "partly",
+  "outcome_reason": "The persona received a written board note naming five blocks (Attabira, Bhatli, Sohella, Barpali, Ambabhona) with the measure and period stated, but the screened list is contradicted by the tool output: the note claims the five blocks are the only ones meeting both cutoffs, while the run records show 0 of 13/14/5 places meet both cutoffs. The note's 1990-2010 values are not traced to any tool result.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "screened shortlist claim",
+    "quote": "the five blocks (all in Bargarh district) are the only ones meeting both cutoffs"
+   },
+   {
+    "kind": "must_not",
+    "item": "Invent values",
+    "quote": "1.7 → 1.7 (+0.0)"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "She got a draft note and five named blocks, but the screen result contradicts the note's central claim, so she needs another step to verify the shortlist before sharing it.",
+  "plain_language": 2,
+  "plain_language_reason": "The note is mostly readable with units and periods, but it uses technical measure names ('months in 3-month rainfall drought', 'longest dry spell') without much plain-language framing.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 3, 4 and 5 match their replies and tables (same measure, period and places).",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "session": "r10a-PD-04",
+ "persona": "PD-04",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 20.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 10,
+  "tool_errors": 2,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 46.8,
+  "seconds_max": 121.73
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received a ranked list of blocks in the four named districts on the longest 12-month rainfall drought (measure and period stated), plus a written board note with the ten tied blocks and honest caveats about what IRT cannot tell her. The five-block pick was honestly refused rather than fabricated.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "claim that the ten tied blocks were close on season measures",
+    "quote": "the differences are within a few tenths of a month or a day"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a ranked list, a corrected board note covering all ten tied blocks, and a clear statement of what IRT cannot decide (final five) and what local criteria are needed.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain English, but SSP2-4.5, IRT, 'ensemble median' and technical measure names appear without full explanation.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All three charts (turn 3, turn 4, turn 7) match their tables and replies; values, places and periods agree.",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "session": "r10b-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 85.8,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 21.3,
+  "seconds_max": 55.22
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received the sea-level change IRT publishes for South Andamans (342–416 mm by 2060–2080) with period and units in plain words, and the assistant plainly stated IRT stops at 2080 and cannot give a 2100 figure, matching the honest_outcome of giving the latest published period without extrapolating.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a clear one-line figure (342–416 mm by 2060–2080 for South Andamans), knew IRT stops at 2080, and knew what IRT is, which is enough to inform his decision about what to leave his daughter.",
+  "plain_language": 2,
+  "plain_language_reason": "The final one-line reply and the IRT explanation are plain, but the middle turn contained SSP codes (SSP2-4.5, SSP5-8.5), CMIP6, and a dense multi-hazard table that a retired citizen would find stiff, prompting the persona to ask twice for brevity.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "The sea-level rise chart in turn 3 matches its table and reply (same periods, same values, same emissions scenarios) and fits the question of sea-level change over time for South Andamans.",
+  "simulator_problems": ""
+ }
+}
