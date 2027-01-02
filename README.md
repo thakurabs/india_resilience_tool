@@ -610,7 +610,9 @@ the reference years in a profile's notes and sections of the Technical Guidance 
 "8.5 °C" passes only when the user wrote 8.5 apart from the scenario's name. Numbers the model calculates or rounds
 loosely ("over 260 days") are still refused, and a number written with a decimal no longer passes as a rounded whole
 number (97.0 for 96.5). A published period is never read as a value: in "121.2 days in 1990-2010 → 128.8 days" the years are
-not days (CHG-1350, review B40).
+not days (CHG-1350, review B40). A range whose ends are the lowest and highest value of the places one result listed ("between
+22.5 and 44.5 days") and a value shared by listed places written just after their count ("15 blocks tie at 1.7") pass as pairs;
+a ranking says how many listed places share a value (CHG-1357).
 
 ### How it answers (CHG-1015)
 

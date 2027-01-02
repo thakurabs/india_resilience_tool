@@ -27,7 +27,7 @@ fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 
 **Checked for generalisation on 1 January 2027.** Three fixes had gone in without the written AE-36 check: the B17 list limits,
 the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
 the SPI drought counts, which have the same fault: that is B50. From B36 on, each fix's check is written before the code
-and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350), B8 (CHG-1351), B23 (CHG-1352) and B49 (CHG-1353).
+and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350), B8 (CHG-1351), B23 (CHG-1352) and B49 (CHG-1353); on 2 January 2027 B51 (CHG-1356) and the ties and ranges of speed rank 2 (CHG-1357).
 
 ## Fixed so far
 
@@ -885,3 +885,30 @@ reply. "Not published for either" and "no data for both" are unchanged.
 736 focused tests pass.
 
 **Verdict.** Narrows a word rule to the words that make the claim.
+
+### Ties and ranges over a listed set (CHG-1357, speed rank 2; written before the code)
+
+**Change.** A ranking says how many of its listed places share a value ("25 blocks share 0.9 events"), so the model need not count
+them. The number check accepts two forms, only as pairs: a range whose ends are the lowest and highest value of one measure among
+the places one result listed ("between 22.5 and 44.5 days", "173.7-207.3"), and a value shared by listed places written just after
+their count ("15 blocks tie at 1.7"), with no other number, bracket or place name between them, and with any places named after
+it among those that share it.
+
+**Why pairs.** A value of the measure with no place passes beside any place, so the lowest, the highest or a shared value added as
+such would let "Satna rises by 44.5" pass for Chittorgarh's value: the B33 fault.
+
+**Counter-examples, as written before the code, with what happened.** A range whose ends are not the lowest and highest, one end
+alone beside another place, a wrong count, a count after the value ("0.9, 4th of six") and "the top 4 (Bargarh 0.9" are refused
+(tests). The first version let two planted errors through: "the top 10 (X 37.6 °C is 10th)", where ten places really share
+37.6 (the count came after the value: a fault in the new rule, fixed), and "10 blocks tie at 8 months — Ambabhona, ..." with 7 planted
+as 8 (the blocks named after it are at 7: now refused). A range over the set written for one place passes: a known limit.
+
+**Prompted by** 4 of 25 rewritten turns in persona run 10 and its slip "21 more blocks sit at 0.9" where the table listed 25.
+**Measured on** the planted errors: old and new catch exactly the same, every kind, both sets (3,102). The labelled recordings: 2
+more false alarms fixed; one number labelled a real error now passes, "13 blocks tie at 0.7 ratio", which is true of the result
+the model had (13 blocks at 0.7): the label predates counts as facts. The 4 run 10 turns now pass. Live, Qwen: "rank the blocks
+and say how many are tied" took 44.2 s with a rewrite before and 10.0 s without; the reply says "25 blocks tied at 0.9".
+inkling's rewrites (the model's own gap 33.6 and a count 43) are the same on old and new code. 738 focused tests; the guardrail
+replay keeps all 329 verdicts.
+
+**Verdict.** Generalises: rules on the numbers of a result, for every measure, language and level.

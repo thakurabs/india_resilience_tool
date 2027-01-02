@@ -3798,3 +3798,49 @@ def test_the_assistant_does_not_load_the_spi_code_it_never_uses() -> None:
             "from india_resilience_tool.compute import compute_spi_for_unit, SPIResult; print(SPIResult.__name__)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
     assert out == ["False", "False", "SPIResult"]
+
+
+def _listed_check(text: str, grouped: bool = True) -> list[str]:
+    """Attribution over one result that listed five plants (heat-stress change) and six blocks (drought episodes)."""
+    from india_resilience_tool.assistant.agent import result_groups
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors
+    plants = {"ariyalur": 22.5, "satna": 30.1, "chandrapur": 35.0, "jaggayyapeta": 40.2, "chittorgarh": 44.5}
+    blocks = {"bargarh": 1.0, "attabira": 0.9, "bhatli": 0.9, "sohella": 0.9, "barpali": 0.9, "loisinga": 0.8}
+    facts = ([Fact(v, "sun", frozenset({p}), "change", "2040-2060") for p, v in plants.items()]
+             + [Fact(v, "spi", frozenset({b}), "value", "2040-2060") for b, v in blocks.items()])
+    return attribution_errors(text, facts, [2040.0, 2060.0], build_anchors(
+        {"sun": ["Heat-stress days in the sun"], "spi": ["3-month rainfall drought episodes"]}), ["days", "events"],
+        groups=result_groups(facts) if grouped else ())[0]
+
+
+def test_a_range_over_the_listed_places_and_a_shared_value_beside_its_count_pass_as_pairs() -> None:
+    # CHG-1357 (speed rank 2; run 10 r10c-PD-01.6, r10c-PD-04.3): correct replies were sent back for these.
+    ranged = "Heat-stress days in the sun rise at all five plants, by between 22.5 and 44.5 days; most at Chittorgarh (44.5)."
+    assert _listed_check(ranged, grouped=False) == ["22.5"] and _listed_check(ranged) == []
+    assert _listed_check(ranged.replace("between 22.5 and 44.5", "22.5-44.5")) == []
+    # Not the lowest and highest, or one end alone beside another place: refused as before.
+    assert _listed_check(ranged.replace("22.5 and", "30.1 and")) == ["30.1"]
+    assert _listed_check("Heat-stress days in the sun rise by 22.5 days at Chittorgarh.") == ["22.5"]
+    tied = "3-month rainfall drought episodes: Bargarh leads at 1.0, and 4 other blocks sit at 0.9."
+    assert _listed_check(tied, grouped=False) == ["4", "0.9"] and _listed_check(tied) == []
+    # The count must be exact, and the shared value alone beside a place is still that place's or nothing.
+    assert _listed_check(tied.replace("4 other", "5 other")) == ["5", "0.9"]
+    assert _listed_check("3-month rainfall drought episodes: Bargarh has 0.9.") == ["0.9"]
+    # The count comes first, with no number, bracket or place between: "0.9, 4th of six" and "the top 4 (Bargarh 0.9" are no tie.
+    assert _listed_check("3-month rainfall drought episodes: Bargarh has 0.9, 4th of six.") == ["0.9", "4"]
+    assert _listed_check("3-month rainfall drought episodes: the top 4 (Bargarh 0.9) lead.") == ["4", "0.9"]
+
+
+def test_a_ranking_says_how_many_listed_places_share_a_value(bundle: Path) -> None:
+    # CHG-1357: run 10 PD-04 wrote "21 more blocks sit at 0.9" where its table listed 25.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Nagpur", "N4", 100.0), ("Nagpur", "N5", 100.0)))
+    agent, _ = _agent(bundle, [])
+    _said(agent, "rank the blocks of Nagpur on extreme heat days")
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "alpha|nagpur", "level": "block", "limit": 5})
+    assert outcome.error is None and outcome.payload["ties"] == "3 blocks share 100 days"
+    agent.take(outcome)
+    state = agent.export_state()
+    again, _ = _agent(bundle, [])
+    again.import_state(json.loads(json.dumps(state)))
+    assert again.groups == agent.groups and agent.groups  # a resumed conversation keeps its listed sets

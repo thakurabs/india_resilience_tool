@@ -47,7 +47,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 #: A number as the reply writes it; "5th" gives 5, "SSP2" gives nothing.
 NUMBER = re.compile(r"(?<![A-Za-z0-9_.])\d+(?:,\d{3})*(?:\.\d+)?")
@@ -105,6 +105,78 @@ class Fact:
     label: str = ""
     #: CHG-1219: the published period the value is for ("1990-2010", "2040-2060"); None when it has none.
     period: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Group:
+    """The values of one measure and column for the places one tool result listed (CHG-1357, speed rank 2).
+
+    A range over them and a count of places sharing one of them are facts of the result, accepted only as pairs (``_group_pair``):
+    as loose facts of the measure they would pass beside any place.
+    """
+
+    measure: Optional[str]
+    values: tuple[float, ...]
+    #: The names of the place each value belongs to, in the same order (empty in states saved without them).
+    places: tuple[frozenset[str], ...] = ()
+
+
+#: CHG-1357: two numbers written as a range ("22.5 to 44.5", "173.7-207.3", "between 22.5 and 44.5", "22.5 se 44.5").
+_RANGE = re.compile(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(?:-|to|and|se)\s*(\d[\d,]*(?:\.\d+)?)(?![\d.])")
+
+
+#: CHG-1357: the most characters between the count of places sharing a value and the value ("15 blocks tie at 1.7").
+_TIE_GAP = 40
+
+
+def _group_pair(segment: str, position: int, token: str, groups: Iterable[Group], fits: Callable[[Optional[str]], bool],
+                places: Iterable[str] = ()) -> bool:
+    """True for a number written as a fact of a listed set, as a pair (CHG-1357): one end of a range whose ends are the set's lowest
+    and highest value, or a value shared by several listed places written just after the number of places that share it ("15
+    blocks tie at 1.7"), with no other number, bracket or place name between them. ``fits`` says whether a group's measure may stand
+    in this segment; ``places`` are the names of places in play."""
+    def near(written: str, value: float) -> bool:
+        return close(float(written.replace(",", "")), value, "." not in written)
+
+    usable = [g for g in groups if len(g.values) >= 2 and fits(g.measure)]
+    for m in _RANGE.finditer(segment):
+        if m.start(1) <= position < m.end(1) or m.start(2) <= position < m.end(2):
+            a, b = m.group(1), m.group(2)
+            for g in usable:
+                low, high = min(g.values), max(g.values)
+                if low != high and ((near(a, low) and near(b, high)) or (near(a, high) and near(b, low))):
+                    return True
+    numbers = list(NUMBER.finditer(segment))
+    names = [p for p in places if p]
+
+    def beside(first: re.Match, second: re.Match) -> bool:
+        if first.end() > second.start():  # the count comes first: "37.6 °C is 10th" is no tie of ten
+            return False
+        gap = segment[first.end():second.start()]
+        return (0 <= len(gap) <= _TIE_GAP and not re.search(r"[\d()\[\]]", gap)  # "the top 10 (X 37.6" is no tie
+                and not any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", gap) for n in names))
+    here = next((n for n in numbers if n.start() == position), None)
+    if here is None:
+        return False
+    for g in usable:
+        for shared in set(g.values):
+            count = sum(1 for v in g.values if v == shared)
+            if count < 2 or float(count) == shared:
+                continue
+            # Places named after the value, in its clause ("10 blocks tie at 8 months — Ambabhona, Attabira ..."), must be
+            # among those that share it: a planted 7 -> 8 passed while the blocks listed were the ones at 7.
+            clause = re.split(r"[.;\n]", segment[here.end():], maxsplit=1)[0]
+            listed = [i for i, own in enumerate(g.places) if any(
+                re.search(rf"(?<!\w){re.escape(n)}(?!\w)", clause) for n in own)]
+            if listed and any(g.values[i] != shared for i in listed):
+                continue
+            if near(token, shared) and any("." not in n.group(0) and float(n.group(0).replace(",", "")) == count
+                                           and beside(n, here) for n in numbers):
+                return True
+            if "." not in token and float(token.replace(",", "")) == count and any(
+                    near(n.group(0), shared) and beside(here, n) for n in numbers if n is not here):
+                return True
+    return False
 
 
 #: Words too common in replies to tie a number to one measure.
@@ -498,6 +570,7 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                        measure_units: Optional[dict[str, str]] = None,
                        quoted: Iterable[tuple[float, str]] = (), written: Iterable[str] = (),
                        limits: frozenset[tuple[int, int]] = frozenset(),
+                       groups: Iterable[Group] = (),
                        spots: Optional[list[tuple[int, str, int]]] = None) -> tuple[list[str], list[str]]:
     """(numbers that fail, one message per failure) for a written reply.
 
@@ -510,11 +583,14 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
         written: The write-ups code wrote in this conversation; numbers in lines or sentences copied from them pass
             (CHG-1320).
         limits: The ranges the tools state as their own limits, as (lowest, highest) (CHG-1320).
+        groups: The values of each measure for the places one result listed, for a range over them or a shared value beside
+            its count, written as a pair (CHG-1357).
         spots: Filled with where each failed number stands: (line of ``text``, number, how many times that number has
             been written in the line up to there) (CHG-1324).
     """
     facts = list(facts)
     free = list(free)
+    groups = list(groups)
     unit_re = unit_pattern(units)
     reviewed = {(round(v, 6), u) for v, u in quoted}
     word_labels: dict[str, set[float]] = {}
@@ -603,7 +679,13 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 multiplier = bool(_MULTIPLIER.match(after) or _MULTIPLE_RANGE.match(after))
                 candidates = [f for f in candidates if not f.label.startswith("% change")
                               and (multiplier or not f.label.startswith("times "))]
+
+            def fits(measure: Optional[str]) -> bool:
+                return (not named_measures or measure is None or measure in named_measures
+                        or (measure in anchors and anchors[measure].mentioned_in(context)))
             if not candidates:
+                if groups and _group_pair(scrubbed, position, token, groups, fits, places):
+                    continue  # CHG-1357: "25 other blocks sit at 0.9": the count of a shared value
                 fail(f"{token} {unit} is not in any tool result." if unit else f"{token} is not in any tool result.")
                 continue
             # CHG-1219 (C1b): a number written next to a period must be a value for that period.
@@ -631,6 +713,8 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 continue
             if _versus(scrubbed, position, candidates, facts, named_places):
                 continue
+            if groups and _group_pair(scrubbed, position, token, groups, fits, places):
+                continue  # CHG-1357: "between 22.5 and 44.5 days", "15 blocks tie at 1.7"
             owner = candidates[0]
             where = ", ".join(sorted(owner.places)) or "another result"
             what = anchors[owner.measure].name if owner.measure in anchors else "another measure"

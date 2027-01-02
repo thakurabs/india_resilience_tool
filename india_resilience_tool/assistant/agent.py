@@ -14,6 +14,7 @@ The current assistant (``loop.Assistant.ask``) is untouched; this mode runs only
 from __future__ import annotations
 
 import dataclasses
+from collections import Counter
 import hashlib
 import json
 import logging
@@ -31,7 +32,7 @@ from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS, TGN_URL
 from india_resilience_tool.assistant.charts import MAX_BARS, turn_charts
 from india_resilience_tool.assistant.place_aliases import CITY_ALIASES
-from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
+from india_resilience_tool.assistant.attribution import (Fact, Group, attribution_errors, build_anchors, code_numbers,
                                                          close, digits, normalise, numbers_in, plain_line, unit_key,
                                                          unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
@@ -441,6 +442,8 @@ class ToolAgent:
         # "1-in-100") are allowed only beside that measure's name (CHG-1190, replacing CHG-1189 a).
         self.allowed = list(_ALWAYS_ALLOWED)
         self.facts = []
+        #: CHG-1357: each result's values per measure and column for its listed places (ranges over them, shared values).
+        self.groups: list[Group] = []
         self.turns = 0
         #: CHG-1221: place id -> the user's site label, for blocks found from coordinates the user wrote.
         self.sites: dict[str, str] = {}
@@ -498,7 +501,9 @@ class ToolAgent:
                 "scenarios": self.scenarios_seen,
                 "offered": self.offered, "namesakes_noted": sorted(self.namesakes_noted),
                 "menu": self.menu, "confirmed": sorted(self.confirmed), "place_words": self.place_words,
-                "last_places": self.last_places}
+                "last_places": self.last_places,
+                "groups": [{"measure": g.measure, "values": list(g.values), "places": [sorted(p) for p in g.places]}
+                           for g in self.groups]}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -524,6 +529,9 @@ class ToolAgent:
         self.confirmed = {str(x) for x in state.get("confirmed") or []}
         self.place_words = {str(k): [str(w) for w in v] for k, v in (state.get("place_words") or {}).items()}
         self.last_places = [str(x) for x in state.get("last_places") or []]  # CHG-1303
+        self.groups = [Group(g.get("measure"), tuple(float(v) for v in g.get("values") or []),
+                             tuple(frozenset(p) for p in g.get("places") or []))
+                       for g in state.get("groups") or []]  # CHG-1357; absent in states saved before it
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -712,6 +720,7 @@ class ToolAgent:
         if outcome.document:
             self.documents.append(outcome.document)
         self.facts = self._as_named([*self.facts, *outcome.facts])
+        self.groups += result_groups(outcome.facts)
 
     def _failed_turn(self, exc: Exception, question: str, trace: list[dict[str, Any]], started: float,
                      turn_start: int) -> Answer:
@@ -861,6 +870,7 @@ class ToolAgent:
         apart = set(NUMBER_RE.findall(re.sub(r"(?i)\bssp\s*\d\s*[-\u2010-\u2015]?\s*\d\.\d", " ", self._user_words())))
         return attribution_errors(text, facts, [*self.allowed, *allowed, *named], self.anchors, self.value_units,
                                   measure_units=self.measure_units, written=self.documents, limits=self.tool_limits,
+                                  groups=self.groups,
                                   quoted=[*self.quoted, *((x, "°c") for x in named if str(x) in apart)], spots=spots)
 
     def _text_problems(self, text: str, facts: Iterable[Fact] = (), allowed: Iterable[float] = ()) -> list[str]:
@@ -1833,6 +1843,16 @@ class ToolAgent:
                                              for row in result.rows)
             payload["shortlist_rule"] = ("When you list these places, keep this order and list every place tied "
                                          "at the cut; a 'top N' must be the first N here.")
+            # CHG-1357: how many listed places share a value, so the model need not count them (run 10 PD-04: "21 more
+            # blocks sit at 0.9" where the table listed 25). The counts are counts, free as in other code-written text.
+            shared = [(value, n) for value, n in Counter(row["value"] for row in result.rows).items() if n >= 2]
+            if shared:
+                payload["ties"] = "; ".join(f"{n} {plan.level}s share {value:g} {units}" for value, n in shared)
+                tie_counts = [float(n) for _, n in shared]
+            else:
+                tie_counts = []
+        else:
+            tie_counts = []
 
         names = [e.name for e in self.catalogue.values()] + [e.label for e in self.catalogue.values()]
 
@@ -1846,7 +1866,7 @@ class ToolAgent:
         # is a row value stays tied to its row; CHG-1212: so does one in the notes, lines to pass on and profile
         # sentences (r2a PD-01: "7 more district(s) tie with the last place at 0.7 events" made 0.7 free, and it was
         # written for four plants in other states).
-        allowed = (_numeric_leaves(result.coverage) + _numeric_leaves(result.facts) + [float(plan.limit)]
+        allowed = (_numeric_leaves(result.coverage) + _numeric_leaves(result.facts) + [float(plan.limit)] + tie_counts
                    + ([float(n) for n in shown.counts.values()] + numbers(shown.payload["listed"])
                       if shown is not None else [])
                    + untied(numbers(finding))
@@ -3008,6 +3028,15 @@ class ToolAgent:
         if outcome.error:  # CHG-1320: the cutoffs are the user's, each for its measure, also when the screen cannot run
             outcome.facts = [Fact(c["value"], c["metric"], frozenset(), "cutoff") for c in conditions]
         return outcome
+
+
+def result_groups(facts: Iterable[Fact]) -> list[Group]:
+    """The values of each measure, column and period for the places one result listed (CHG-1357): one value per place."""
+    by_key: dict[tuple[Any, ...], dict[frozenset[str], float]] = {}
+    for fact in facts:
+        if fact.places and fact.measure is not None:
+            by_key.setdefault((fact.measure, fact.label, fact.period), {}).setdefault(fact.places, fact.value)
+    return [Group(key[0], tuple(values.values()), tuple(values)) for key, values in by_key.items() if len(values) >= 2]
 
 
 def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:
