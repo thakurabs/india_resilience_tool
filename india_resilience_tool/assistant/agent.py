@@ -16,7 +16,9 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import logging
 import re
+import threading
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -51,9 +53,13 @@ from india_resilience_tool.assistant.sites import BLOCK_NOTE, Site, numbers_in_w
 from india_resilience_tool.assistant import guidance, terms, write_up as wu
 from india_resilience_tool.utils.naming import alias, normalize_name
 
+_LOG = logging.getLogger(__name__)
+
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
 MAX_TOOL_CALLS = 6
 TIME_BUDGET_SECONDS = 300.0
+#: CHG-1355: the longest a first question waits for the background call that caches the prompt (it takes about 3 s).
+PRIME_WAIT_SECONDS = 30.0
 #: CHG-1208: what a tool call past the cap returns; CHG-1316: also one past the time budget or in a rewrite.
 _ANSWER_NOW = ("Answer with the results you have and say which parts are missing, or ask the user to narrow the "
                "question. Do not mention this message.")
@@ -343,10 +349,13 @@ class ToolOutcome:
 class ToolAgent:
     """A conversation in which the model calls IRT tools and code checks the reply (N2 phase 0)."""
 
-    def __init__(self, assistant: Assistant) -> None:
+    def __init__(self, assistant: Assistant, *, prime: bool = False) -> None:
         """
         Args:
             assistant: A built ``Assistant``: its model, published readers, catalogue and place lists are reused.
+            prime: Cache the fixed start of every request in the background (CHG-1355). For an interactive chat, where
+                the user types while it runs: the first question then reads the prompt in 0.5 s instead of 3.0 s. A
+                question asked at once waits for it and is about 0.8 s slower, so scripts and evaluation runs leave it off.
         """
         self.assistant = assistant
         self.model = assistant.model
@@ -385,7 +394,31 @@ class ToolAgent:
         self._last_stop: Optional[str] = None  # CHG-1241: why the latest model reply stopped
         self._model_digest: Optional[str] = None  # CHG-1243: read once, on the first stamp
         self._context_warned = False  # CHG-1241: one context warning per turn
+        self._priming: Optional[threading.Thread] = None  # CHG-1355: the background call that caches the prompt
         self.reset()
+        if prime:
+            self._prime()
+
+    def _prime(self) -> None:
+        """Have the server cache the fixed start of every request, in the background (CHG-1355, review S10).
+
+        The system prompt and tool definitions are the same in every conversation, so one call serves them all. The
+        chat template refuses a request without a user message ("no user query found in messages"), so a one-character
+        one follows; the cache holds what comes before it. A model without ``prime`` (tests, hosted APIs) skips it; a
+        failure is logged and changes nothing.
+        """
+        prime = getattr(self.model, "prime", None)
+        if not callable(prime):
+            return
+        messages, tools = [*(dict(m) for m in self.messages), {"role": "user", "content": "."}], self.tools
+
+        def run() -> None:
+            try:
+                _LOG.info("Ask IRT prompt cached in %.1f s", prime(messages, tools))
+            except ModelError as exc:
+                _LOG.warning("Ask IRT prompt priming failed: %s", exc)
+        self._priming = threading.Thread(target=run, name="irt-agent-prime", daemon=True)
+        self._priming.start()
 
     # ----- conversation -------------------------------------------------------------------------------
     def reset(self) -> None:
@@ -621,6 +654,11 @@ class ToolAgent:
             on_step: Called with each finished step (model call or tool call) for a live view.
         """
         started = time.perf_counter()
+        if self._priming is not None:
+            # CHG-1355: a question asked while the prompt is still being cached waits for it; run side by side, both read
+            # the whole prompt and the first turn took 14.9 s instead of 10.2 s (live check 2027-01-02).
+            self._priming.join(PRIME_WAIT_SECONDS)
+            self._priming = None
         trace: list[dict[str, Any]] = []
 
         def step(record: dict[str, Any], view: Optional[dict[str, Any]] = None) -> None:

@@ -582,7 +582,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     agent = None
     if args.agent:
         from india_resilience_tool.assistant.agent import ToolAgent  # N2 phase 0 only (CHG-1188)
-        agent = ToolAgent(assistant)
+        agent = ToolAgent(assistant, prime=bool(args.chat))  # CHG-1355: the user types while the prompt is cached
     if args.chat and styled and not args.quiet and not args.no_splash:
         from india_resilience_tool.assistant import splash  # CHG-1195: colour terminals only
         # CHG-1201 (user, 2026-12-21): no start-up animation. The backdrop profile already shows the picture, so

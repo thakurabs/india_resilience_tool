@@ -227,7 +227,9 @@ access to the published `processed_optimised` bundle and a running Ollama instan
 `gpt-oss:20b`. It connects to
 `127.0.0.1:11434` by default (not `localhost`, which costs about 2 s per request on Windows) and respects `IRT_ASSISTANT_OLLAMA_URL`.
 On start-up the assistant loads the model in the background and asks Ollama to keep it
-loaded for 30 minutes after each request (CHG-1066). The metric catalogue opens no files:
+loaded for 30 minutes after each request (CHG-1066). In the `--agent --chat` CLI it also sends the fixed start of every
+request (system prompt and tools) while the user types, so the first question reads it in about 0.5 s instead of 3 s;
+scripts leave this off (CHG-1355). The metric catalogue opens no files:
 published scenario, period and statistic combinations come from a fixed mapping in
 `catalogue.py`, checked against each master when it is first read, and district names come
 from the published geometry (CHG-1064, CHG-1065).

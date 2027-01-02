@@ -1042,7 +1042,7 @@ takes 0.03 seconds once loaded.</li>
 <td data-l="Change">Load the retired daily-pilot code only when needed</td>
 <td data-l="Measured today">1.9 s of the 4.2 s import. It also loads SciPy, which cuts Python's regex cache from 512 to 50 entries and slows every check</td>
 <td data-l="Expected gain">Start-up nearly halved</td>
-<td data-l="Effort">Small</td>
+<td data-l="Effort">Small. Done (CHG-1355): the SPI adapter in <code>compute/__init__.py</code> was the cost; it now loads on first use, and importing the agent takes 1.7 s instead of 4.1 s</td>
 </tr>
 <tr>
 <td data-l="ID" class="key">S7</td>
@@ -1070,7 +1070,7 @@ takes 0.03 seconds once loaded.</li>
 <td data-l="Change">Send the fixed prompt once during warm-up</td>
 <td data-l="Measured today">The first question of a chat spends 1.0 s (median), up to 3.6 s, reading it</td>
 <td data-l="Expected gain">1 to 3 s on the first question</td>
-<td data-l="Effort">Small</td>
+<td data-l="Effort">Small. Done (CHG-1355), in the CLI chat only: the first question after a model load reads the prompt in 0.5 s instead of 3.0 s (7.7 s and 8.2 s instead of 10.2 s and 11.0 s). The chat template refuses a request with only the system message, so a one-character user message follows it; a question asked at once waits for the call and is about 0.8 s slower, so scripts leave it off</td>
 </tr>
 <tr>
 <td data-l="ID" class="key">S11</td>

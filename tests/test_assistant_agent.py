@@ -3751,3 +3751,45 @@ def test_every_ranked_value_is_the_published_value() -> None:
         published = pd.to_numeric(master[entry.column("ssp245", "2040-2060", "median")])
         for row in out.result.rows:
             assert row["value"] == round(float(published[row["district"]]), 2 if entry.units == "ratio" else 1), row
+
+
+def test_the_fixed_start_of_every_request_is_cached_in_the_background(bundle: Path) -> None:
+    # CHG-1355 (review S10): the first question after a model load spent 3.0 s reading the prompt, a cached call 0.2 s.
+    import threading
+
+    from india_resilience_tool.assistant.llm import ScriptedModel
+
+    class Priming(ScriptedModel):
+        def __init__(self) -> None:
+            super().__init__([])
+            self.primed: list[tuple[list, list]] = []
+            self.done = threading.Event()
+
+        def prime(self, messages, tools=None) -> float:
+            self.primed.append((messages, tools))
+            self.done.set()
+            return 0.0
+
+    model = Priming()
+    ToolAgent(Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False))
+    assert not model.primed  # scripts and evaluation runs ask at once: no priming unless asked for
+    agent = ToolAgent(Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False), prime=True)
+    assert model.done.wait(10)
+    messages, tools = model.primed[0]
+    # The chat template refuses a request without a user message, so a one-character one follows the system prompt.
+    assert messages[:-1] == agent.messages and [m["role"] for m in messages] == ["system", "user"] and tools == agent.tools
+    agent.reset()  # a new conversation has the same start: no second call
+    assert len(model.primed) == 1
+    _agent(bundle, [])  # a model without prime (tests, hosted APIs) is not called
+
+
+def test_the_assistant_does_not_load_the_spi_code_it_never_uses() -> None:
+    # CHG-1355 (review S6): the compute package loaded its SPI adapter (SciPy statistics, xarray: 2.1 s of a 4.1 s
+    # import) for any submodule; the pipeline's package-level names still work.
+    import subprocess
+    import sys
+    code = ("import sys, india_resilience_tool.assistant.agent as a; "
+            "print('india_resilience_tool.compute.spi_adapter' in sys.modules, 'scipy.stats' in sys.modules); "
+            "from india_resilience_tool.compute import compute_spi_for_unit, SPIResult; print(SPIResult.__name__)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["False", "False", "SPIResult"]

@@ -117,6 +117,28 @@ class OllamaModel:
                 return None
         return self._digest or None
 
+    def prime(self, messages: list[dict[str, Any]], tools: Optional[list[dict[str, Any]]] = None) -> float:
+        """Send the fixed start of every request so the server caches it, writing one token; return the seconds.
+
+        CHG-1355 (review S10): the first question after a model load spent 3.0 s reading the system prompt and the
+        tool definitions, a cached call 0.2 s. Same model, thinking and context size as ``chat``, so the cache matches.
+
+        Raises:
+            ModelError: when the server cannot be reached or refuses the request.
+        """
+        started = time.perf_counter()
+        body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": False, "think": self.think,
+                                "keep_alive": self.keep_alive,
+                                "options": {"num_ctx": self.num_ctx, "temperature": 0, "num_predict": 1}}
+        if tools:
+            body["tools"] = tools
+        try:
+            response = requests.post(f"{self.base_url}/api/chat", json=body, timeout=self.timeout_s)
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            raise ModelError(f"Ollama prime failed: {exc}") from exc
+        return time.perf_counter() - started
+
     def warm_up(self) -> float:
         """Load the model into memory without generating, and return the seconds taken (CHG-1066).
 
