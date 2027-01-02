@@ -177,7 +177,9 @@ _GROUP_WORDS = re.compile(
     r"(?:city|cities|district|districts|block|blocks|place|places|area|areas)\b|\bnone of (?:them|these|the)\b", re.I)
 _GAP_WORDS = re.compile(r"(?:does(?:n't| not) publish|(?:is|are)(?:n't| not) published|not published|no (?:published )?"
                         r"(?:value|values|data)|(?:is|are)(?:n't| not) available|not available|has no|have no|"
-                        r"\bneither\b|\bnone of\b)", re.I)
+                        # CHG-1356 (review B51): "neither" and "none of" only with a word about publishing or values; the
+                        # bare word refused "neither place is projected to gain days at this humid-heat level".
+                        r"\b(?:neither|none of)\b[^.;:]*?\b(?:publish\w*|value|values|data|figures?)\b)", re.I)
 #: One claim per clause: dashes, commas, semicolons, colons and joining words end a clause.
 _CLAUSE = re.compile(r"\s+[—–]\s+|\s+-\s+|[,;:]\s+|\s+\b(?:though|although|but|so|while|whereas|because)\b\s+", re.I)
 #: The headline hazards such a claim is checked for, with the words that name them.

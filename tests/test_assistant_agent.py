@@ -2559,6 +2559,11 @@ def test_the_measured_group_gap_claims_are_caught_and_correct_ones_pass() -> Non
                                    "compare worker-facing heat stress directly.", [east])
     assert agent._group_gap_claims("Note: the direct outdoor heat-stress measure isn't published for either area, so "
                                    "these are the closest published heat indicators.", [east])
+    # Review B51 (live, CHG-1351 test): a correct reply was refused twice for the bare word "neither".
+    assert not agent._group_gap_claims("So neither place is projected to gain days at this extreme humid-heat level in "
+                                       "this period.", [south])
+    assert agent._group_gap_claims("Neither city has humid-heat data here.", [south])
+    assert agent._group_gap_claims("None of them publishes a humid-heat value.", [south])
 
 
 # ----- CHG-1313 (review B1): a large screen and an over-long result never fill the model's window ----------------------
